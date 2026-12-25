@@ -1,25 +1,42 @@
 /* Telefon oglądający. Łączy się sam i sam wznawia. „Na żywo” tylko wtedy, gdy naprawdę przychodzą nowe klatki. */
 const Podglad = (() => {
   const obraz = $("p-obraz");
-  let para = null, peer = null, proba = 0, od = 0, klatka = 0, ile = 0, rozmowa = null, timer = null, etap = "", skan = null;
+  let para = null, peer = null, proba = 0, od = 0, klatka = 0, ile = 0, rozmowa = null, dane = null, slad = {}, timer = null, etap = "", skan = null;
 
   function stan(tekst, klasa = "") { if ($("p-stan").textContent !== tekst) $("p-stan").textContent = tekst; $("p-stan").className = "stan " + klasa; }
   function rada(tekst) { $("p-rada").textContent = tekst || ""; $("p-rada").hidden = !tekst; }
   function rozlacz() { clearTimeout(timer); const p = peer; peer = null; p?.destroy(); obraz.srcObject = null; obraz.hidden = $("pelny").hidden = true; }
   function ponow(tekst) { stan(tekst, "zle"); rozlacz(); timer = setTimeout(polacz, Math.min(2000 * ++proba, 10000)); }
 
-  async function wyjasnij() {
-    if (!para.przekaznik) return rada("Telefony są w różnych sieciach, a ten nie ma danych przekaźnika. Włącz w kamerze „Oglądanie spoza domu” i zeskanuj jej kod jeszcze raz.");
-    const dziala = await Wspolne.sprawdzPrzekaznik(para.przekaznik); if (klatka) return;
-    rada(dziala ? "Przekaźnik działa w tym telefonie. Sprawdź, czy w kamerze jest napis „Oglądanie spoza domu: włączone”." : "Przekaźnik nie odpowiada w tej sieci albo jego hasło się zmieniło. Zeskanuj kod z kamery jeszcze raz.");
+  /* Co widać w ostatniej próbie: czy kamera odpowiedziała i która strona ma dostęp do przekaźnika. */
+  function podejrzyj() {
+    try {
+      const pc = (rozmowa || dane)?.peerConnection; if (!pc?.localDescription) return;
+      const zdalny = pc.remoteDescription?.sdp || "";
+      slad = { odpowiedz: slad.odpowiedz || !!zdalny, ja: slad.ja || / typ relay/.test(pc.localDescription.sdp), kamera: slad.kamera || / typ relay/.test(zdalny) };
+    } catch {}
+  }
+  function szczegoly(w) {
+    $("p-szczegoly").replaceChildren(...(w || []).map(([ok, t]) => Object.assign(document.createElement("div"), { textContent: (ok ? "✅ " : "❌ ") + t })));
+    $("p-szczegoly").hidden = !w;
+  }
+  function wyjasnij() {
+    const s = slad, w = [[true, "Internet w tym telefonie"], [s.odpowiedz, "Kamera odpowiada"]];
+    if (s.odpowiedz) w.push([!!para.przekaznik, "Dane przekaźnika w tym telefonie"], [s.ja, "Ten telefon łączy się z przekaźnikiem"], [s.kamera, "Kamera łączy się z przekaźnikiem"]);
+    szczegoly(w);
+    rada(!s.odpowiedz ? "Kamera jest widoczna, ale nie odpowiada. Zamknij aplikację na telefonie-kamerze i otwórz ją ponownie."
+      : !para.przekaznik ? "Zeskanuj kod z kamery jeszcze raz. Obecny kod nie zawiera danych przekaźnika."
+      : !s.kamera ? "Problem jest w telefonie-kamerze. Sprawdź tam „Oglądanie spoza domu”, a potem zeskanuj kod jeszcze raz."
+      : !s.ja ? "Kamera działa, ale ten telefon nie łączy się z przekaźnikiem. Zeskanuj kod z kamery jeszcze raz."
+      : "Oba telefony widzą przekaźnik, ale obraz przez niego nie przechodzi.");
   }
   function polacz() {
-    clearTimeout(timer); od = Date.now(); klatka = 0; ile = 0; rozmowa = null; etap = "internet";
+    clearTimeout(timer); od = Date.now(); klatka = 0; ile = 0; rozmowa = dane = null; slad = {}; etap = "internet";
     if (!proba) stan("Łączę z kamerą…");
-    const p = peer = new Peer("wid-" + Wspolne.losowy(16), Wspolne.opcje(para.przekaznik));
+    const p = peer = new Peer("wid-" + Wspolne.losowy(16), Wspolne.opcje(para.przekaznik, proba % 2 === 1));
     p.on("open", () => {
       etap = "kamera";
-      const d = p.connect(para.id, { reliable: true });
+      const d = dane = p.connect(para.id, { reliable: true });
       d.on("data", async (m) => {
         if (typeof m?.wyzwanie === "string") d.send({ podpis: await Wspolne.podpis(para.klucz, `${m.wyzwanie}|${para.id}|${p.id}`) });
         if (Wspolne.przekaznikOk(m?.przekaznik) && p === peer) zapisz({ ...para, przekaznik: m.przekaznik });
@@ -35,7 +52,7 @@ const Podglad = (() => {
     });
     p.on("error", (e) => {
       if (p !== peer) return;
-      if (e.type === "peer-unavailable") { rada("Na telefonie-kamerze otwórz aplikację „Nadaję” i zostaw włączony ekran."); ponow("Kamera nie nadaje. Próbuję dalej…"); }
+      if (e.type === "peer-unavailable") { szczegoly([[true, "Internet w tym telefonie"], [false, "Kamera nadaje"]]); rada("Na telefonie-kamerze otwórz aplikację „Nadaję” i zostaw włączony ekran."); ponow("Kamera nie nadaje. Próbuję dalej…"); }
       else ponow("Brak połączenia. Próbuję dalej…");
     });
   }
@@ -49,10 +66,11 @@ const Podglad = (() => {
     Wspolne.nieGas(); const p = peer, n = rozmowa ? await klatki() : 0, t = Date.now();
     if (p !== peer) return;
     if (obraz.srcObject && obraz.videoWidth && !obraz.paused && n > ile) {
-      ile = n; klatka = t; proba = 0; rada(""); $("pelny").hidden = false; return stan("Na żywo", "ok");
+      ile = n; klatka = t; proba = 0; rada(""); szczegoly(); $("pelny").hidden = false; return stan("Na żywo", "ok");
     }
     if (klatka && t - klatka > 12000) return ponow("Obraz się zatrzymał. Łączę ponownie…");
     if (klatka && t - klatka > 3000) return stan("Obraz się zatrzymał…", "zle");
+    if (!klatka) podejrzyj();
     if (!klatka && t - od > 25000) {
       if (etap === "internet") { rada("Sprawdź internet w tym telefonie."); return ponow("Brak internetu. Próbuję dalej…"); }
       wyjasnij(); ponow("Sieć blokuje połączenie z kamerą. Próbuję dalej…");
@@ -90,7 +108,7 @@ const Podglad = (() => {
   }
   function koniecSkanu() {
     if (skan) { skan.stop = true; skan.strumien?.getTracks().forEach((t) => t.stop()); skan = null; }
-    $("skaner-obraz").srcObject = null; $("skaner").hidden = true; $("ekran-podglad").hidden = false; rada("");
+    $("skaner-obraz").srcObject = null; $("skaner").hidden = true; $("ekran-podglad").hidden = false; rada(""); szczegoly();
     proba = 0; para ? polacz() : pusty();
   }
   function pusty() { stan("Nie połączono jeszcze z kamerą"); }

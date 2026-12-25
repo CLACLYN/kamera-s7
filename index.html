@@ -4,7 +4,7 @@
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-title" content="Kamera" id="nazwa-ikony"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <title>Kamera</title><link rel="apple-touch-icon" href="ikony/ikona-180.png" id="ikona">
-<link rel="stylesheet" href="styl.css?v=9"></head><body><main>
+<link rel="stylesheet" href="styl.css?v=10"></head><body><main>
 
 <section id="ekran-start" hidden>
   <h1>Co ma robić ten telefon?</h1>
@@ -25,7 +25,7 @@
       <button class="lekki" id="wyslij">Wyślij link</button>
       <p>Kto ma ten kod lub link, widzi obraz. Dawaj go tylko zaufanym osobom.</p>
     </div>
-    <details class="karta">
+    <details class="karta" id="zewn">
       <summary id="zewn-stan"></summary>
       <form id="zewn-form">
         <p>Wpisz dane przekaźnika. Dostaną je też telefony, które połączysz z kamerą.</p>
@@ -46,6 +46,7 @@
 <section id="ekran-podglad" hidden>
   <h1 class="pasek oglada">Oglądam<span>Tu widać obraz z kamery</span></h1>
   <div class="stan" id="p-stan" role="status"></div>
+  <div class="karta" id="p-szczegoly" hidden></div>
   <p id="p-rada" hidden></p>
   <video id="p-obraz" muted playsinline autoplay hidden></video>
   <button class="lekki" id="pelny" hidden>Na cały ekran</button>
@@ -62,4 +63,4 @@
 
 </main>
 <script src="lib/peerjs.min.js"></script><script src="lib/qrcode.js"></script><script src="lib/jsqr.js"></script>
-<script src="wspolne.js?v=9"></script><script src="kamera.js?v=9"></script><script src="podglad.js?v=9"></script><script src="start.js?v=9"></script></body></html>
+<script src="wspolne.js?v=10"></script><script src="kamera.js?v=10"></script><script src="podglad.js?v=10"></script><script src="start.js?v=10"></script></body></html>

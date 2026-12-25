@@ -1,7 +1,7 @@
 /* Telefon-kamera. Obraz idzie tylko do telefonów, które mają klucz z kodu QR. Bez dźwięku i bez nagrywania. */
 const Kamera = (() => {
   const MAKS = 4, widzowie = new Map();
-  let para, strumien = null, peer = null, wlaczona = false, przod = false, timer = null, zajeta = false, ukrytaOd = 0, przekaznik = null;
+  let para, strumien = null, peer = null, wlaczona = false, przod = false, timer = null, zajeta = false, ukrytaOd = 0, przekaznik = null, turnOk = null;
 
   function ustawPare(p) { para = p; Pamiec.zapisz("kamera-para", p); App.ustawAdres(Wspolne.adres("k", p, przekaznik)); }
   function nowaPara() {
@@ -20,7 +20,15 @@ const Kamera = (() => {
   function pokazKod() {
     const q = qrcode(0, "L"); q.addData(link()); q.make();
     $("qr").innerHTML = q.createSvgTag({ cellSize: 4, margin: 8, scalable: true });
-    $("zewn-stan").textContent = "Oglądanie spoza domu: " + (przekaznik ? "włączone" : "niewłączone");
+    pokazPrzekaznik();
+  }
+
+  /* Zapisane dane mogły przestać działać, np. po „Refresh Credentials”, dlatego sprawdzamy je za każdym razem. */
+  function pokazPrzekaznik() { $("zewn-stan").textContent = "Oglądanie spoza domu: " + (!przekaznik ? "❌ niewłączone" : turnOk == null ? "sprawdzam…" : turnOk ? "✅ działa" : "❌ dane nie działają, wpisz je ponownie"); }
+  async function sprawdzTurn() {
+    if (!przekaznik || !wlaczona || document.visibilityState !== "visible") return;
+    const t = przekaznik, w = await Wspolne.sprawdzPrzekaznik(t); if (t !== przekaznik) return;
+    turnOk = w; pokazPrzekaznik(); if (!w) $("zewn").open = true;
   }
 
   async function aparat() {
@@ -94,7 +102,7 @@ const Kamera = (() => {
     }
     wlaczona = true; $("wlacz").hidden = true; $("k-obraz").hidden = $("k-reszta").hidden = false;
     Pamiec.zapisz("kamera-startuj", true);
-    pokazKod(); polacz(); pokazStan(); Wspolne.nieGas();
+    pokazKod(); polacz(); pokazStan(); Wspolne.nieGas(); sprawdzTurn();
   }
 
   async function zapiszPrzekaznik(e) {
@@ -104,7 +112,7 @@ const Kamera = (() => {
     $("t-zapisz").disabled = true; info("Sprawdzam…");
     const dobry = await Wspolne.sprawdzPrzekaznik(t); $("t-zapisz").disabled = false;
     if (!dobry) return info("Przekaźnik nie przyjął tych danych. Sprawdź adres, nazwę i hasło.");
-    przekaznik = t; Pamiec.zapisz("kamera-przekaznik", t); ustawPare(para); $("t-haslo").value = "";
+    przekaznik = t; turnOk = true; Pamiec.zapisz("kamera-przekaznik", t); ustawPare(para); $("t-haslo").value = "";
     info("Działa i jest zapisane. Teraz zeskanuj kod QR drugim telefonem jeszcze raz."); odNowa();
   }
 
@@ -130,6 +138,7 @@ const Kamera = (() => {
       ukrytaOd = 0;
     });
     setInterval(() => { pokazStan(); if (wlaczona) Wspolne.nieGas(); }, 5000);
+    setInterval(sprawdzTurn, 300000);
     if (Pamiec.daj("kamera-startuj")) wlacz();
   }
   return { start, link, get peer() { return peer; } };

@@ -39,7 +39,7 @@ const Wspolne = (() => {
 
   const STUN = { urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] };
   const turn = (t) => ({ urls: [`turn:${t.adres}?transport=udp`, `turn:${t.adres}?transport=tcp`], username: t.login, credential: t.haslo });
-  const opcje = (t) => ({ config: { iceServers: t ? [STUN, turn(t)] : [STUN], sdpSemantics: "unified-plan" } });
+  const opcje = (t, tylkoTurn) => ({ config: { ...(t && tylkoTurn ? { iceTransportPolicy: "relay" } : {}), iceServers: t ? [STUN, turn(t)] : [STUN], sdpSemantics: "unified-plan" } });
   /* Pyta przekaźnik, czy przyjmuje te dane w obecnej sieci. */
   function sprawdzPrzekaznik(t) {
     return new Promise((k) => {
