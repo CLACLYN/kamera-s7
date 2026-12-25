@@ -1,8 +1,9 @@
 # Kamera z telefonu
 
-- `kamera.html`: telefon, który nadaje obraz.
-- `index.html`: telefon, który ogląda. Potrzebuje linku albo kodu QR z telefonu-kamery.
+Jeden adres dla obu telefonów. Na pierwszym wybierz „Nadaję”, na drugim „Oglądam” i zeskanuj kod QR z pierwszego.
 
-Obraz jest szyfrowany i idzie bezpośrednio między telefonami (WebRTC). Do odnalezienia się telefonów służy publiczny serwer PeerJS, a do ustalenia adresów serwery STUN Cloudflare i Google. W części sieci, zwłaszcza komórkowych, potrzebny jest przekaźnik TURN. Jego dane wpisuje się w telefonie-kamerze i zostają tylko tam. Strona nie nagrywa i nie wykrywa obiektów.
+Obraz jest szyfrowany między telefonami (WebRTC). Do odnalezienia się telefonów służy publiczny serwer PeerJS, a do ustalenia adresów serwery STUN Cloudflare i Google. W sieciach, które blokują połączenie bezpośrednie, potrzebny jest przekaźnik TURN. Jego dane wpisuje się w telefonie-kamerze. Są w pamięci sparowanych telefonów i w kodzie QR, nigdy w tym repozytorium.
 
-Biblioteki w `lib/`: PeerJS 1.5.5 i qrcode-generator 2.0.4, obie na licencji MIT.
+Strona nie nagrywa, nie przesyła dźwięku i nie wykrywa obiektów.
+
+Biblioteki w `lib/`: PeerJS 1.5.5 i qrcode-generator 2.0.4 (MIT), jsQR 1.4.0 (Apache-2.0).
