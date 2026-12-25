@@ -15,7 +15,11 @@ const App = {};
   if (z && !(ikona && uzyte.includes(h))) {
     rola = z.rola;
     if (rola === "kamera") { if (!(Pamiec.daj("kamera-odlaczone") || []).includes(z.id)) { Pamiec.zapisz("kamera-para", { id: z.id, klucz: z.klucz }); if (z.przekaznik) Pamiec.zapisz("kamera-przekaznik", z.przekaznik); } }
-    else Pamiec.zapisz("podglad-para", { id: z.id, klucz: z.klucz, przekaznik: z.przekaznik });
+    else {
+      /* Stary link do tej samej kamery nie może skasować zapisanych już danych przekaźnika. */
+      const s = Pamiec.daj("podglad-para"), ta = s?.id === z.id && s?.klucz === z.klucz;
+      Pamiec.zapisz("podglad-para", { id: z.id, klucz: z.klucz, przekaznik: z.przekaznik || (ta ? s.przekaznik : null) });
+    }
   }
   function uruchom(r) {
     rola = r; Pamiec.zapisz("rola", r);

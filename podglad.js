@@ -20,12 +20,13 @@ const Podglad = (() => {
     $("p-szczegoly").replaceChildren(...(w || []).map(([ok, t]) => Object.assign(document.createElement("div"), { textContent: (ok ? "✅ " : "❌ ") + t })));
     $("p-szczegoly").hidden = !w;
   }
+  function przycisk(ponownie) { $("skanuj").textContent = ponownie ? "Zeskanuj kod jeszcze raz" : "Połącz z inną kamerą"; $("skanuj").className = ponownie ? "" : "lekki"; }
   function wyjasnij() {
     const s = slad, w = [[true, "Internet w tym telefonie"], [s.odpowiedz, "Kamera odpowiada"]];
     if (s.odpowiedz) w.push([!!para.przekaznik, "Dane przekaźnika w tym telefonie"], [s.ja, "Ten telefon łączy się z przekaźnikiem"], [s.kamera, "Kamera łączy się z przekaźnikiem"]);
-    szczegoly(w);
+    szczegoly(w); przycisk(s.odpowiedz);
     rada(!s.odpowiedz ? "Kamera jest widoczna, ale nie odpowiada. Zamknij aplikację na telefonie-kamerze i otwórz ją ponownie."
-      : !para.przekaznik ? "Zeskanuj kod z kamery jeszcze raz. Obecny kod nie zawiera danych przekaźnika."
+      : !para.przekaznik ? "Kamera działa. Ten telefon ma stary kod, który nie zawiera danych przekaźnika. Dotknij niebieskiego przycisku i zeskanuj kod z kamery."
       : !s.kamera ? "Problem jest w telefonie-kamerze. Sprawdź tam „Oglądanie spoza domu”, a potem zeskanuj kod jeszcze raz."
       : !s.ja ? "Kamera działa, ale ten telefon nie łączy się z przekaźnikiem. Zeskanuj kod z kamery jeszcze raz."
       : "Oba telefony widzą przekaźnik, ale obraz przez niego nie przechodzi.");
@@ -66,7 +67,7 @@ const Podglad = (() => {
     Wspolne.nieGas(); const p = peer, n = rozmowa ? await klatki() : 0, t = Date.now();
     if (p !== peer) return;
     if (obraz.srcObject && obraz.videoWidth && !obraz.paused && n > ile) {
-      ile = n; klatka = t; proba = 0; rada(""); szczegoly(); $("pelny").hidden = false; return stan("Na żywo", "ok");
+      ile = n; klatka = t; proba = 0; rada(""); szczegoly(); przycisk(false); $("pelny").hidden = false; return stan("Na żywo", "ok");
     }
     if (klatka && t - klatka > 12000) return ponow("Obraz się zatrzymał. Łączę ponownie…");
     if (klatka && t - klatka > 3000) return stan("Obraz się zatrzymał…", "zle");
@@ -79,7 +80,7 @@ const Podglad = (() => {
   function zapisz(p) {
     para = { id: p.id, klucz: p.klucz, przekaznik: p.przekaznik || null };
     Pamiec.zapisz("podglad-para", para); App.ustawAdres(Wspolne.adres("p", para, para.przekaznik));
-    $("skanuj").textContent = "Połącz z inną kamerą"; $("skanuj").className = "lekki";
+    przycisk(false);
   }
 
   /* Skaner działa w aplikacji, więc klucz trafia od razu do pamięci tej ikony. */
