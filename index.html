@@ -1,141 +1,18 @@
 <!doctype html>
-<html lang="pl">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Kamera dziadka</title>
-<meta name="theme-color" content="#0b57d0">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Kamera">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="ikony/ikona-180.png">
-<link rel="icon" href="ikony/ikona-192.png">
-<style>
-  :root{
-    --tlo:#f4f6fb; --karta:#ffffff; --tekst:#0d1220; --drugi:#55607a;
-    --akcent:#0b57d0; --akcent-tekst:#ffffff; --ok:#1a7f37; --zle:#c0392b;
-    --obw:#d7deea;
-  }
-  @media (prefers-color-scheme: dark){
-    :root{
-      --tlo:#0a0d14; --karta:#141a24; --tekst:#f2f5fa; --drugi:#9aa6bd;
-      --akcent:#4c8dff; --akcent-tekst:#07101f; --ok:#4ade80; --zle:#ff6b6b;
-      --obw:#263142;
-    }
-  }
-  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
-  html,body{margin:0; height:100%}
-  body{
-    background:var(--tlo); color:var(--tekst);
-    font:600 20px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-    display:flex; flex-direction:column; min-height:100%;
-    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  }
-  header{
-    display:flex; align-items:center; gap:12px; padding:16px 18px;
-  }
-  header h1{font-size:22px; margin:0; flex:1}
-  .kropka{width:14px; height:14px; border-radius:50%; background:var(--drugi); flex:none}
-  .kropka.na-zywo{background:var(--ok); box-shadow:0 0 0 0 rgba(74,222,128,.6); animation:puls 1.8s infinite}
-  .kropka.blad{background:var(--zle)}
-  @keyframes puls{0%{box-shadow:0 0 0 0 rgba(74,222,128,.55)}70%{box-shadow:0 0 0 14px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
-  #ustaw{
-    background:none; border:none; color:var(--drugi); font-size:26px; padding:6px 10px; cursor:pointer;
-  }
-  main{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0 18px 18px; gap:20px}
-  .obraz{
-    position:relative; width:100%; max-width:720px; aspect-ratio:16/9;
-    background:#000; border-radius:20px; overflow:hidden;
-    border:1px solid var(--obw); display:flex; align-items:center; justify-content:center;
-  }
-  .obraz video,.obraz img{width:100%; height:100%; object-fit:contain; background:#000; display:none}
-  .naklad{
-    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
-    gap:14px; text-align:center; color:#dfe6f2; padding:20px;
-  }
-  .naklad .spin{width:46px; height:46px; border:5px solid rgba(255,255,255,.25); border-top-color:#fff; border-radius:50%; animation:obr 1s linear infinite; display:none}
-  @keyframes obr{to{transform:rotate(360deg)}}
-  .duzy{
-    display:flex; align-items:center; justify-content:center; gap:12px;
-    width:100%; max-width:720px; min-height:76px; padding:20px;
-    font-size:24px; font-weight:800; border-radius:18px; border:none; cursor:pointer;
-    background:var(--akcent); color:var(--akcent-tekst);
-  }
-  .duzy:active{transform:scale(.99)}
-  .duzy.secondary{background:var(--karta); color:var(--tekst); border:1px solid var(--obw); font-weight:700; min-height:60px; font-size:20px}
-  .info{color:var(--drugi); font-size:17px; font-weight:600; text-align:center; max-width:560px}
-  /* panel opiekuna */
-  dialog{
-    border:none; border-radius:20px; padding:0; width:min(560px,94vw);
-    background:var(--karta); color:var(--tekst);
-  }
-  dialog::backdrop{background:rgba(0,0,0,.55)}
-  .panel{padding:22px}
-  .panel h2{margin:0 0 6px; font-size:22px}
-  .panel p{color:var(--drugi); font-weight:600; font-size:16px; margin:6px 0 16px}
-  label{display:block; font-size:15px; color:var(--drugi); margin:14px 0 6px}
-  input{
-    width:100%; padding:14px; font-size:17px; border-radius:12px;
-    border:1px solid var(--obw); background:var(--tlo); color:var(--tekst);
-  }
-  .panel .rzad{display:flex; gap:10px; margin-top:20px}
-  .panel .rzad .duzy{min-height:56px; font-size:18px; margin:0}
-  .pelny .obraz{max-width:100%; height:100%; border-radius:0; border:none}
-  #zdarzenia{width:100%; max-width:720px; background:var(--karta); border:1px solid var(--obw); border-radius:16px; padding:14px 18px}
-  #zdarzenia h2{margin:0 0 8px; font-size:18px}
-  #zdarzenia ul{list-style:none; margin:0; padding:0}
-  #zdarzenia li{display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--obw); font-size:18px}
-  #zdarzenia li:first-child{border-top:none}
-  #zdarzenia .ikona{font-size:24px; flex:none}
-  #zdarzenia .czas{margin-left:auto; color:var(--drugi); font-size:16px; font-weight:600}
-</style>
-</head>
-<body>
-<header>
-  <span class="kropka" id="stan-kropka"></span>
-  <h1 id="tytul">Kamera dziadka</h1>
-  <button id="ustaw" title="Ustawienia" aria-label="Ustawienia">⚙️</button>
-</header>
-
-<main>
-  <div class="obraz" id="ramka">
-    <video id="wideo" playsinline autoplay muted></video>
-    <img id="mjpeg" alt="">
-    <div class="naklad" id="naklad">
-      <div class="spin" id="spin"></div>
-      <div id="naklad-tekst">Dotknij „Pokaż obraz", żeby zobaczyć kamerę.</div>
-    </div>
-  </div>
-
-  <button class="duzy" id="start">▶︎ Pokaż obraz na żywo</button>
-  <button class="duzy secondary" id="pelny" hidden>⛶ Na cały ekran</button>
-  <div class="info" id="info"></div>
-
-  <section id="zdarzenia" hidden>
-    <h2>Ostatnie zdarzenia</h2>
-    <ul id="lista-zdarzen"></ul>
-  </section>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-title" content="Kamera"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<title>Podgląd kamery</title><link rel="apple-touch-icon" href="ikony/ikona-180.png"><link rel="icon" href="ikony/ikona-192.png">
+<link rel="stylesheet" href="styl.css"></head><body><main>
+<h1>Podgląd kamery</h1>
+<div class="stan" id="stan" role="status">Uruchamiam…</div>
+<video id="obraz" muted playsinline autoplay hidden></video>
+<button class="lekki" id="pelny" hidden>Na cały ekran</button>
+<section class="karta" id="bez-pary" hidden>
+  <strong>Który to telefon?</strong>
+  <a class="przycisk" href="kamera.html">Ten telefon ma być kamerą</a>
+  <p>Do oglądania: zeskanuj kod QR, który pokaże telefon z kamerą, albo otwórz wysłany z niego link.</p>
+</section>
 </main>
-
-<dialog id="dialog">
-  <div class="panel">
-    <h2>Ustawienia opiekuna</h2>
-    <p>Wklej tutaj link parujący od instalatora albo adres kamery. Dziadek nic tu nie musi zmieniać.</p>
-    <label for="link">Link parujący (zaczyna się od https… #k=)</label>
-    <input id="link" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="wklej cały link">
-    <label for="adres">albo adres kamery ręcznie</label>
-    <input id="adres" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="https://100.x.y.z:8080">
-    <label for="haslo">hasło do kamery (jeśli ustawione)</label>
-    <input id="haslo" type="password" autocapitalize="off" autocorrect="off" placeholder="zostaw puste, jeśli brak">
-    <div class="rzad">
-      <button class="duzy secondary" id="zamknij">Anuluj</button>
-      <button class="duzy" id="zapisz">Zapisz</button>
-    </div>
-  </div>
-</dialog>
-
-<script src="app.js"></script>
-</body>
-</html>
+<script src="lib/peerjs.min.js"></script><script src="wspolne.js"></script><script src="app.js"></script></body></html>

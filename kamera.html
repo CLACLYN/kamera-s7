@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>Kamera (nadaje)</title><link rel="apple-touch-icon" href="ikony/ikona-180.png"><link rel="icon" href="ikony/ikona-192.png">
+<link rel="stylesheet" href="styl.css"></head><body><main>
+<h1>Ten telefon jest kamerą</h1>
+<div class="stan" id="stan" role="status">Kamera wyłączona</div>
+<button id="wlacz">Włącz kamerę</button>
+<video id="obraz" muted playsinline autoplay hidden></video>
+<section class="karta" id="parowanie" hidden>
+  <strong>Połącz telefon do oglądania</strong>
+  <p>Zeskanuj ten kod aparatem w drugim telefonie.</p>
+  <div id="qr"></div>
+  <button class="lekki" id="wyslij">Wyślij link</button>
+  <p>Kto ma ten link, widzi obraz. Dawaj go tylko zaufanym osobom.</p>
+</section>
+<button class="lekki" id="obroc" hidden>Zmień obiektyw przód / tył</button>
+<button class="lekki" id="nowy" hidden>Odłącz wszystkich i zrób nowy link</button>
+<p id="uwaga" hidden>Zostaw tę stronę otwartą, ekran włączony i telefon pod ładowarką.</p>
+</main>
+<script src="lib/peerjs.min.js"></script><script src="lib/qrcode.js"></script>
+<script src="wspolne.js"></script><script src="kamera.js"></script></body></html>
