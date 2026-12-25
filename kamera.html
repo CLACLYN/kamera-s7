@@ -16,6 +16,17 @@
   <button class="lekki" id="wyslij">Wyślij link</button>
   <p>Kto ma ten link, widzi obraz. Dawaj go tylko zaufanym osobom.</p>
 </section>
+<details class="karta" id="zewnatrz" hidden>
+  <summary id="zewn-stan">Oglądanie spoza domu: niewłączone</summary>
+  <form id="zewn-form">
+    <p>Wpisz dane przekaźnika. Zostaną tylko w tym telefonie.</p>
+    <label>Adres serwera<input id="t-adres" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+    <label>Nazwa użytkownika<input id="t-login" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" required></label>
+    <label>Hasło<input id="t-haslo" type="password" autocomplete="off" required></label>
+    <button id="t-zapisz">Sprawdź i zapisz</button>
+    <p id="t-wynik" role="status"></p>
+  </form>
+</details>
 <button class="lekki" id="obroc" hidden>Zmień obiektyw przód / tył</button>
 <button class="lekki" id="nowy" hidden>Odłącz wszystkich i zrób nowy link</button>
 <p id="uwaga" hidden>Zostaw tę stronę otwartą, ekran włączony i telefon pod ładowarką.</p>

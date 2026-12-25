@@ -39,7 +39,7 @@ setInterval(() => {
   }
   if (ostatniaKlatka && t - ostatniaKlatka > 12000) return ponow("Obraz się zatrzymał. Łączę ponownie…");
   if (ostatniaKlatka && t - ostatniaKlatka > 3000) return stan("Obraz się zatrzymał…", "zle");
-  if (!ostatniaKlatka && t - start > 25000) ponow(dzwonila ? "Kamera odpowiada, ale ta sieć blokuje obraz. Połącz oba telefony z tym samym Wi‑Fi." : "Nie udało się połączyć. Próbuję dalej…");
+  if (!ostatniaKlatka && t - start > 25000) ponow(dzwonila ? "Kamera odpowiada, ale ta sieć blokuje obraz. Włącz w telefonie-kamerze oglądanie spoza domu." : "Nie udało się połączyć. Próbuję dalej…");
 }, 1000);
 document.addEventListener("visibilitychange", () => {
   if (para && document.visibilityState === "visible") { proba = 0; const p = peer; peer = null; p?.destroy(); polacz(); }

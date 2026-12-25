@@ -1,7 +1,7 @@
 /* Telefon-kamera. Obraz idzie bezpośrednio do telefonów, które mają klucz z linku. Bez dźwięku i bez nagrywania. */
 const $ = (id) => document.getElementById(id);
 const MAKS = 4;
-let para, strumien = null, peer = null, wlaczona = false, przod = false, timer = null, zajeta = false, ukrytaOd = 0;
+let para, strumien = null, peer = null, wlaczona = false, przod = false, timer = null, zajeta = false, ukrytaOd = 0, przekaznik = null;
 const widzowie = new Map();
 
 function wczytajPare() {
@@ -88,7 +88,7 @@ function przyjmij(dane) {
 
 function polacz() {
   clearTimeout(timer); if (!wlaczona) return;
-  const p = peer = new Peer(para.id, Wspolne.PEER);
+  const p = peer = new Peer(para.id, Wspolne.zPrzekaznikiem(przekaznik));
   p.on("open", () => { zajeta = false; pokazStan(); });
   p.on("connection", przyjmij);
   p.on("call", (c) => c.close());
@@ -110,7 +110,7 @@ $("wlacz").onclick = async () => {
     return stan(e.name === "NotAllowedError" ? "Brak zgody na aparat. Dotknij ponownie i wybierz Pozwól." : "Aparat się nie włączył. Zamknij inne aplikacje używające aparatu.", "zle");
   }
   wlaczona = true; $("wlacz").hidden = true;
-  for (const id of ["obraz", "parowanie", "obroc", "nowy", "uwaga"]) $(id).hidden = false;
+  for (const id of ["obraz", "parowanie", "zewnatrz", "obroc", "nowy", "uwaga"]) $(id).hidden = false;
   pokazKod(); polacz(); pokazStan(); Wspolne.nieGas();
 };
 $("obroc").onclick = async () => {
@@ -123,6 +123,19 @@ $("wyslij").onclick = async () => {
     if (navigator.share) await navigator.share({ title: "Podgląd kamery", url: link() });
     else { await navigator.clipboard.writeText(link()); $("wyslij").textContent = "Link skopiowany"; }
   } catch {}
+};
+function pokazPrzekaznik() { $("zewn-stan").textContent = "Oglądanie spoza domu: " + (przekaznik ? "włączone" : "niewłączone"); }
+$("zewn-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const t = { adres: $("t-adres").value.trim().replace(/^turns?:/i, ""), login: $("t-login").value.trim(), haslo: $("t-haslo").value.trim() };
+  if (!/^[a-z0-9.-]+(:\d{1,5})?$/i.test(t.adres)) { $("t-wynik").textContent = "Adres serwera wygląda na niepełny."; return; }
+  $("t-zapisz").disabled = true; $("t-wynik").textContent = "Sprawdzam…";
+  const dobry = await Wspolne.sprawdzPrzekaznik(t); $("t-zapisz").disabled = false;
+  if (!dobry) { $("t-wynik").textContent = "Przekaźnik nie przyjął tych danych. Sprawdź adres, nazwę i hasło."; return; }
+  przekaznik = t; try { localStorage.setItem("kamera-przekaznik", JSON.stringify(t)); } catch {}
+  $("t-haslo").value = ""; $("t-wynik").textContent = "Działa i jest zapisane."; pokazPrzekaznik();
+  for (const id of [...widzowie.keys()]) odlacz(id);
+  peer?.destroy(); polacz(); pokazStan();
 };
 $("nowy").onclick = () => {
   if (!confirm("Wszystkie dotychczasowe linki przestaną działać, a ikonę kamery trzeba będzie dodać od nowa. Zrobić nowy link?")) return;
@@ -141,4 +154,6 @@ document.addEventListener("visibilitychange", () => {
   ukrytaOd = 0;
 });
 setInterval(() => { pokazStan(); if (wlaczona) Wspolne.nieGas(); }, 5000);
+try { przekaznik = JSON.parse(localStorage.getItem("kamera-przekaznik")); } catch {}
+pokazPrzekaznik();
 wczytajPare();

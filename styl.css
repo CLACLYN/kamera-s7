@@ -13,3 +13,5 @@ button,.przycisk{display:block;width:100%;min-height:72px;padding:16px;border:0;
 .lekki{background:var(--karta);color:var(--tekst);border:1px solid var(--obw);font-size:20px;min-height:60px}
 .karta{background:var(--karta);border:1px solid var(--obw);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:14px}
 #qr{background:#fff;border-radius:12px;padding:12px;align-self:center;width:min(300px,100%)}#qr svg{display:block;width:100%;height:auto}
+summary{min-height:44px;display:flex;align-items:center}form{display:flex;flex-direction:column;gap:14px}
+label{display:block}input{display:block;width:100%;margin-top:6px;padding:14px;font:inherit;border:1px solid var(--obw);border-radius:12px;background:var(--tlo);color:var(--tekst)}
