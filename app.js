@@ -27,7 +27,7 @@ function polacz() {
     c.on("stream", (s) => { if (p !== peer) return; obraz.srcObject = s; obraz.hidden = false; obraz.play().catch(() => {}); });
     c.on("close", () => { if (p === peer) ponow("Kamera się rozłączyła. Łączę ponownie…"); });
   });
-  p.on("error", (e) => { if (p === peer) ponow(e.type === "peer-unavailable" ? "Kamera jest wyłączona. Próbuję dalej…" : "Brak połączenia. Próbuję dalej…"); });
+  p.on("error", (e) => { if (p === peer) ponow(e.type === "peer-unavailable" ? "Nie znajduję kamery. Włącz ją na drugim telefonie. Próbuję dalej…" : "Brak połączenia. Próbuję dalej…"); });
 }
 setInterval(() => {
   if (!para || !peer || document.visibilityState !== "visible") return;

@@ -1,23 +1,36 @@
 /* Telefon-kamera. Obraz idzie bezpośrednio do telefonów, które mają klucz z linku. Bez dźwięku i bez nagrywania. */
 const $ = (id) => document.getElementById(id);
 const MAKS = 4;
-let para, strumien = null, peer = null, wlaczona = false, przod = false, timer = null;
+let para, strumien = null, peer = null, wlaczona = false, przod = false, timer = null, zajeta = false, ukrytaOd = 0;
 const widzowie = new Map();
 
 function wczytajPare() {
-  try { para = JSON.parse(localStorage.getItem("kamera-para")); } catch {}
-  if (!para || !para.id || !para.klucz) nowaPara();
+  /* Ikona na iPhonie ma inną pamięć niż Safari, dlatego klucz jest też w adresie strony.
+     Dzięki temu kamera z ikony jest tą samą kamerą i dawne linki nadal działają. */
+  let odlaczone = [];
+  try { para = JSON.parse(localStorage.getItem("kamera-para")); odlaczone = JSON.parse(localStorage.getItem("kamera-odlaczone")) || []; } catch {}
+  const zAdresu = Wspolne.odczytaj();
+  if (zAdresu && !odlaczone.includes(zAdresu.id)) para = zAdresu;
+  if (!para || !para.id || !para.klucz) nowaPara(); else zapiszPare();
+}
+function zapiszPare() {
+  try { localStorage.setItem("kamera-para", JSON.stringify(para)); } catch {}
+  location.replace(`#p=${para.id}.${para.klucz}`);
 }
 function nowaPara() {
+  try {
+    const o = JSON.parse(localStorage.getItem("kamera-odlaczone")) || [];
+    if (para?.id) localStorage.setItem("kamera-odlaczone", JSON.stringify([...o, para.id].slice(-50)));
+  } catch {}
   para = { id: "kam-" + Wspolne.losowy(16), klucz: Wspolne.losowy(32) };
-  try { localStorage.setItem("kamera-para", JSON.stringify(para)); } catch {}
+  zapiszPare();
 }
 const link = () => new URL("./", location.href).href.split("#")[0] + `#p=${para.id}.${para.klucz}`;
 function stan(tekst, klasa = "") { $("stan").textContent = tekst; $("stan").className = "stan " + klasa; }
 function pokazStan() {
   if (!wlaczona) return;
   if (!strumien || strumien.getVideoTracks()[0]?.readyState !== "live") return stan("Obraz z aparatu przerwany", "zle");
-  if (!peer || !peer.open) return stan("Łączę z internetem…");
+  if (!peer || !peer.open) return stan(zajeta ? "Ta kamera działa już w innym oknie lub ikonie. Zamknij tamto, a ta włączy się sama." : "Łączę z internetem…", zajeta ? "zle" : "");
   const n = [...widzowie.values()].filter((w) => w.pc?.connectionState === "connected").length;
   stan(n ? `Nadaje. Ogląda: ${n}` : "Gotowa. Nikt jeszcze nie ogląda", "ok");
 }
@@ -76,12 +89,13 @@ function przyjmij(dane) {
 function polacz() {
   clearTimeout(timer); if (!wlaczona) return;
   const p = peer = new Peer(para.id, Wspolne.PEER);
-  p.on("open", pokazStan);
+  p.on("open", () => { zajeta = false; pokazStan(); });
   p.on("connection", przyjmij);
   p.on("call", (c) => c.close());
   p.on("disconnected", () => { pokazStan(); if (p === peer && !p.destroyed) setTimeout(() => { if (p === peer && !p.destroyed && p.disconnected) p.reconnect(); }, 3000); });
   p.on("error", (e) => {
     if (p !== peer || e.type === "peer-unavailable" || e.type === "webrtc") return;
+    zajeta = e.type === "unavailable-id";
     pokazStan();
     clearTimeout(timer);
     timer = setTimeout(() => { if (p === peer && !p.open) { p.destroy(); polacz(); } }, 5000);
@@ -111,10 +125,20 @@ $("wyslij").onclick = async () => {
   } catch {}
 };
 $("nowy").onclick = () => {
-  if (!confirm("Wszystkie dotychczasowe linki przestaną działać. Zrobić nowy?")) return;
+  if (!confirm("Wszystkie dotychczasowe linki przestaną działać, a ikonę kamery trzeba będzie dodać od nowa. Zrobić nowy link?")) return;
   for (const id of [...widzowie.keys()]) odlacz(id);
   peer?.destroy(); nowaPara(); pokazKod(); polacz(); pokazStan();
 };
-document.addEventListener("visibilitychange", () => { if (wlaczona && document.visibilityState === "visible") { Wspolne.nieGas(); wznowAparat(); } });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") { ukrytaOd = Date.now(); return; }
+  if (!wlaczona) return;
+  Wspolne.nieGas(); wznowAparat();
+  /* Po uśpieniu telefonu połączenie bywa martwe, choć wygląda na otwarte. Robimy je od nowa. */
+  if (ukrytaOd && Date.now() - ukrytaOd > 3000) {
+    for (const id of [...widzowie.keys()]) odlacz(id);
+    peer?.destroy(); polacz(); pokazStan();
+  }
+  ukrytaOd = 0;
+});
 setInterval(() => { pokazStan(); if (wlaczona) Wspolne.nieGas(); }, 5000);
 wczytajPare();
