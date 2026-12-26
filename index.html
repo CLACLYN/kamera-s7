@@ -4,7 +4,7 @@
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-title" content="Kamera" id="nazwa-ikony"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <title>Kamera</title><link rel="apple-touch-icon" href="ikony/ikona-180.png" id="ikona">
-<link rel="stylesheet" href="styl.css?v=16"></head><body><main>
+<link rel="stylesheet" href="styl.css?v=17"></head><body><main>
 
 <section id="ekran-start" hidden>
   <h1>Co ma robić ten telefon?</h1>
@@ -55,8 +55,12 @@
   <div class="karta" id="p-szczegoly" hidden></div>
   <p id="p-rada" hidden></p>
   <video id="p-obraz" muted playsinline autoplay hidden></video>
-  <button class="lekki" id="p-dzwiek" hidden>🔇 Włącz dźwięk</button>
-  <button class="lekki" id="p-obiektyw" hidden>🔄 Przód / tył</button>
+  <div class="ikony" id="p-ikony" hidden>
+    <button id="p-dzwiek" aria-pressed="false"><b>🔇</b><span>Słyszę: NIE</span></button>
+    <button id="p-mow" aria-pressed="false"><b>🎤</b><span>Mówię: NIE</span></button>
+    <button id="p-obiektyw"><b>🔄</b><span>Przód / tył</span></button>
+  </div>
+  <p id="p-podpowiedz" role="status" hidden></p>
   <button class="lekki" id="pelny" hidden>Na cały ekran</button>
   <button id="skanuj">Zeskanuj kod z kamery</button>
   <button class="link zmien">Zmień rolę telefonu</button>
@@ -71,4 +75,4 @@
 
 </main>
 <script src="lib/peerjs.min.js"></script><script src="lib/qrcode.js"></script><script src="lib/jsqr.js"></script>
-<script src="wspolne.js?v=16"></script><script src="kamera.js?v=16"></script><script src="podglad.js?v=16"></script><script src="start.js?v=16"></script></body></html>
+<script src="wspolne.js?v=17"></script><script src="kamera.js?v=17"></script><script src="podglad.js?v=17"></script><script src="start.js?v=17"></script></body></html>

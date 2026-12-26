@@ -32,8 +32,8 @@ import org.webrtc.SessionDescription;
  * Wszystko dzieje się w jednym własnym wątku, nigdy w wątku ekranu.
  */
 class Nadajnik {
-    interface Fabryka { PeerConnection polaczenie(PeerConnection.RTCConfiguration c, PeerConnection.Observer o); MediaStreamTrack tor(); MediaStreamTrack dzwiek(); }
-    interface Sluchacz { void stan(String tekst, boolean dobrze); void przekaznik(int stan); void dziennik(String t); void zmienObiektyw(); }
+    interface Fabryka { PeerConnection polaczenie(PeerConnection.RTCConfiguration c, PeerConnection.Observer o); MediaStreamTrack tor(); MediaStreamTrack dzwiek(); boolean wolnoMowic(); }
+    interface Sluchacz { void stan(String tekst, boolean dobrze); void przekaznik(int stan); void dziennik(String t); void zmienObiektyw(); void mowi(boolean ktos); }
 
     static final int BRAK = 0, SPRAWDZAM = 1, DZIALA = 2, NIE_DZIALA = 3;
     private static final int MAKS = 4;
@@ -56,9 +56,9 @@ class Nadajnik {
     private final class Widz {
         final String peer, wyzwanie = Kod.losowy(16);
         final long od = System.nanoTime();
-        Lacze dane, obraz;
+        Lacze dane, obraz, glos;
         DataChannel kanal;
-        boolean ogladaPrawda;
+        boolean ogladaPrawda, slychac;
         Widz(String p) { peer = p; }
     }
     private final class Lacze {
@@ -132,7 +132,8 @@ class Nadajnik {
         if (typ.equals("OFFER") && p.optString("type").equals("data")) { nowyWidz(od, id, p.getJSONObject("sdp").getString("sdp")); return; }
         Widz x = widzowie.get(od);
         if (x == null) return;
-        final Lacze l = x.dane != null && x.dane.id.equals(id) ? x.dane : x.obraz != null && x.obraz.id.equals(id) ? x.obraz : null;
+        if (typ.equals("OFFER") && p.optString("type").equals("media")) { przyjmijGlos(x, id, p.getJSONObject("sdp").getString("sdp")); return; }
+        final Lacze l = x.dane != null && x.dane.id.equals(id) ? x.dane : x.obraz != null && x.obraz.id.equals(id) ? x.obraz : x.glos != null && x.glos.id.equals(id) ? x.glos : null;
         if (l == null) return;
         if (typ.equals("CANDIDATE")) {
             JSONObject c = p.getJSONObject("candidate");
@@ -202,6 +203,7 @@ class Nadajnik {
         Object o = Paczka.rozpakuj(d);
         if (x.obraz != null) {
             /* Polecenia przyjmujemy tylko od telefonu, który udowodnił, że ma klucz. */
+            if (o instanceof Map && "koniec-mowy".equals(((Map<?, ?>) o).get("polecenie"))) zakonczGlos(x);
             if (o instanceof Map && "obiektyw".equals(((Map<?, ?>) o).get("polecenie")) && System.nanoTime() - ostatniaZmiana > 2e9) { ostatniaZmiana = System.nanoTime(); s.dziennik("Zmiana obiektywu z drugiego telefonu"); s.zmienObiektyw(); }
             return;
         }
@@ -213,7 +215,9 @@ class Nadajnik {
             r.put("adres", kod.przekaznik.adres); r.put("login", kod.przekaznik.login); r.put("haslo", kod.przekaznik.haslo);
             dane(x, Collections.singletonMap("przekaznik", r));
         }
-        dane(x, Collections.singletonMap("umie", "obiektyw"));
+        Map<String, String> umie = new HashMap<>();
+        umie.put("umie", "obiektyw"); umie.put("dzwiek", f.dzwiek() != null ? "tak" : "nie"); umie.put("glos", f.wolnoMowic() ? "tak" : "nie");
+        dane(x, umie);
         nadawaj(x);
     }
 
@@ -229,6 +233,33 @@ class Nadajnik {
             l.pc.setLocalDescription(new Sdp("ustawienie oferty") { @Override void blad() { rozlacz(x, "błąd obrazu"); } @Override void ustawione() { ogranicz(l.pc); opis(x, l, "OFFER", d); } }, d);
         } }, new MediaConstraints());
     }
+    /** Głos z drugiego telefonu. Tylko gdy ma klucz, już ogląda, a na tym telefonie ktoś na to pozwolił. */
+    private void przyjmijGlos(final Widz x, String id, String sdp) {
+        if (x.obraz == null || !f.wolnoMowic()) { s.dziennik("Głos odrzucony, mówienie jest wyłączone"); return; }
+        zakonczGlos(x);
+        final Lacze l = x.glos = new Lacze(id, "media");
+        l.pc = f.polaczenie(ustawienia(), new Obserwator(x, l));
+        if (l.pc == null) { x.glos = null; return; }
+        l.pc.setRemoteDescription(new Sdp("głos") {
+            @Override void blad() { if (x.glos == l) zakonczGlos(x); }
+            @Override void ustawione() {
+                if (x.glos != l) return;
+                l.gotowe();
+                l.pc.createAnswer(new Sdp("odpowiedź na głos") { @Override void utworzone(final SessionDescription d) {
+                    if (x.glos == l) l.pc.setLocalDescription(new Sdp("ustawienie głosu") { @Override void ustawione() { if (x.glos == l) opis(x, l, "ANSWER", d); } }, d);
+                } }, new MediaConstraints());
+            }
+        }, new SessionDescription(SessionDescription.Type.OFFER, sdp));
+    }
+    private void zakonczGlos(Widz x) {
+        if (x.glos == null) return;
+        Lacze l = x.glos;
+        x.glos = null;
+        try { if (l.pc != null) l.pc.dispose(); } catch (RuntimeException e) { s.dziennik("Zamykanie głosu: " + e); }
+        s.dziennik("Koniec mówienia");
+        ktosMowi();
+    }
+    private void ktosMowi() { boolean m = false; for (Widz w : widzowie.values()) if (w.glos != null && w.slychac) m = true; s.mowi(m); }
     private void ogranicz(PeerConnection pc) {
         try {
             for (RtpSender n : pc.getSenders()) {
@@ -244,7 +275,8 @@ class Nadajnik {
     private void rozlacz(Widz x, String czemu) {
         if (widzowie.remove(x.peer) == null) return;
         s.dziennik("Telefon rozłączony: " + czemu);
-        for (Lacze l : Arrays.asList(x.dane, x.obraz)) if (l != null && l.pc != null) try { l.pc.dispose(); } catch (RuntimeException e) { s.dziennik("Zamykanie: " + e); }
+        for (Lacze l : Arrays.asList(x.dane, x.obraz, x.glos)) if (l != null && l.pc != null) try { l.pc.dispose(); } catch (RuntimeException e) { s.dziennik("Zamykanie: " + e); }
+        ktosMowi();
         stan();
     }
     private void rozlaczWszystkich() { for (Widz x : new ArrayList<>(widzowie.values())) rozlacz(x, "odłączony"); }
@@ -350,7 +382,13 @@ class Nadajnik {
         @Override public void onDataChannel(final DataChannel k) { wykonaj(new Runnable() { @Override public void run() { kanal(x, k); } }); }
         @Override public void onIceConnectionChange(final PeerConnection.IceConnectionState st) { wykonaj(new Runnable() { @Override public void run() {
             if (widzowie.get(x.peer) != x) return;
-            s.dziennik((l == x.obraz ? "Obraz: " : "Dane: ") + st);
+            if (l != x.dane && l != x.obraz && l != x.glos) return;
+            s.dziennik((l == x.obraz ? "Obraz: " : l == x.glos ? "Głos: " : "Dane: ") + st);
+            if (l == x.glos) {
+                x.slychac = st == PeerConnection.IceConnectionState.CONNECTED || st == PeerConnection.IceConnectionState.COMPLETED;
+                if (st == PeerConnection.IceConnectionState.FAILED || st == PeerConnection.IceConnectionState.CLOSED || st == PeerConnection.IceConnectionState.DISCONNECTED) zakonczGlos(x); else ktosMowi();
+                return;
+            }
             if (l == x.obraz) x.ogladaPrawda = st == PeerConnection.IceConnectionState.CONNECTED || st == PeerConnection.IceConnectionState.COMPLETED;
             if (st == PeerConnection.IceConnectionState.FAILED || st == PeerConnection.IceConnectionState.CLOSED) rozlacz(x, "połączenie przerwane");
             stan();

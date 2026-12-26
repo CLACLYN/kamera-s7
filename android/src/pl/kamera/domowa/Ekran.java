@@ -38,7 +38,7 @@ public class Ekran extends Activity implements Usluga.Widok {
     private LinearLayout lista, formularz;
     private TextView stan, kropka, zewn, wynik;
     private ImageView obraz, qr;
-    private Button podglad, zgoda, mikrofon, nowsza;
+    private Button podglad, zgoda, mikrofon, glosnik, nowsza;
     private View reszta;
     private EditText adres, login, haslo;
     private String narysowany;
@@ -48,6 +48,7 @@ public class Ekran extends Activity implements Usluga.Widok {
         super.onCreate(b);
         if (getIntent().getBooleanExtra("rozruch", false)) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
         zbuduj();
         if (b == null) przyjmij(getIntent());
         if (!Usluga.maZgode(this)) zapytaj();
@@ -81,6 +82,19 @@ public class Ekran extends Activity implements Usluga.Widok {
         b.setBackground(tlo(glowny ? CZERWONY : Color.WHITE, glowny ? 0 : OBW));
         b.setOnClickListener(o);
         return b;
+    }
+    private Button ikona(LinearLayout l, View.OnClickListener o) {
+        Button b = przycisk("", false, o);
+        b.setTextSize(17); b.setMinHeight(dp(92));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1);
+        if (l.getChildCount() > 0) p.leftMargin = dp(12);
+        l.addView(b, p);
+        return b;
+    }
+    private void pokazIkone(Button b, String znak, String opis, boolean tak) {
+        b.setText(znak + "\n" + opis + ": " + (tak ? "TAK" : "NIE"));
+        b.setTextColor(tak ? Color.WHITE : TEKST);
+        b.setBackground(tlo(tak ? 0xff1a7f37 : Color.WHITE, tak ? 0 : OBW));
     }
     private LinearLayout karta() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setBackground(tlo(Color.WHITE, OBW)); l.setPadding(dp(16), dp(16), dp(16), dp(16)); return l; }
     private EditText pole(LinearLayout l, String opis, int typ) {
@@ -122,6 +136,9 @@ public class Ekran extends Activity implements Usluga.Widok {
         LinearLayout x = new LinearLayout(this);
         x.setOrientation(LinearLayout.VERTICAL);
         reszta = dodaj(lista, x);
+        LinearLayout ik = dodaj(x, new LinearLayout(this));
+        mikrofon = ikona(ik, new View.OnClickListener() { @Override public void onClick(View v) { przelaczMikrofon(); } });
+        glosnik = ikona(ik, new View.OnClickListener() { @Override public void onClick(View v) { przelaczGlosnik(); } });
         obraz = dodaj(x, new ImageView(this));
         obraz.setAdjustViewBounds(true); obraz.setMaxHeight(dp(300)); obraz.setMinimumHeight(dp(160)); obraz.setBackground(tlo(Color.BLACK, 0));
         podglad = dodaj(x, przycisk("Pokaż podgląd na minutę", false, new View.OnClickListener() { @Override public void onClick(View v) { pokazPodglad(true); } }));
@@ -149,8 +166,7 @@ public class Ekran extends Activity implements Usluga.Widok {
         dodaj(formularz, przycisk("Sprawdź i zapisz", true, new View.OnClickListener() { @Override public void onClick(View v) { zapiszPrzekaznik(); } }));
         wynik = dodaj(formularz, tekst("", 16, DRUGI, false));
 
-        mikrofon = dodaj(x, przycisk("", false, new View.OnClickListener() { @Override public void onClick(View v) { przelaczMikrofon(); } }));
-        dodaj(x, przycisk("Zmień obiektyw przód / tył", false, new View.OnClickListener() { @Override public void onClick(View v) { if (Usluga.ta != null) Usluga.ta.zmienObiektyw(); pokazPodglad(true); } }));
+        dodaj(x, przycisk("🔄 Zmień obiektyw przód / tył", false, new View.OnClickListener() { @Override public void onClick(View v) { if (Usluga.ta != null) Usluga.ta.zmienObiektyw(); pokazPodglad(true); } }));
         dodaj(x, przycisk("Odłącz wszystkie telefony", false, new View.OnClickListener() { @Override public void onClick(View v) {
             new AlertDialog.Builder(Ekran.this).setMessage("Wszystkie telefony stracą podgląd i będą musiały zeskanować nowy kod. Odłączyć?").setNegativeButton("Nie", null)
                 .setPositiveButton("Odłącz", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int i) { if (Usluga.ta != null) Usluga.ta.odlaczWszystkich(); } }).show();
@@ -171,7 +187,8 @@ public class Ekran extends Activity implements Usluga.Widok {
         if (!zg) { stan.setText("Brak zgody na aparat"); kropka.setTextColor(CZERWONY); return; }
         if (u == null) { stan.setText(widoczny ? "Kamera wyłączona" : ""); kropka.setTextColor(DRUGI); return; }
         nowsza.setVisibility(u.jestNowsza ? View.VISIBLE : View.GONE);
-        mikrofon.setText(Usluga.maMikrofon(this) ? "🎤 Mikrofon włączony, dotknij, żeby wyłączyć" : "Włącz mikrofon");
+        pokazIkone(mikrofon, "🎤", "Słyszą mnie", Usluga.maMikrofon(this));
+        pokazIkone(glosnik, u.ktosMowi ? "🔊 Ktoś mówi" : "🔊", "Mogą mówić", Usluga.maGlosnik(this));
         stan.setText(u.stan());
         kropka.setTextColor(u.dobrze() ? 0xff1a7f37 : CZERWONY);
         if (widoczny && podglad.getVisibility() == View.GONE) u.pokazuj(true);
@@ -227,6 +244,14 @@ public class Ekran extends Activity implements Usluga.Widok {
                 if (Usluga.zgodaMikrofon(Ekran.this)) { if (Usluga.ta != null) Usluga.ta.ustawMikrofon(true); }
                 else requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, 2);
             } }).show();
+    }
+
+    private void przelaczGlosnik() {
+        if (Usluga.ta == null) return;
+        if (Usluga.maGlosnik(this)) { Usluga.ta.ustawGlosnik(false); return; }
+        new AlertDialog.Builder(this).setTitle("Pozwolić mówić przez ten telefon?")
+            .setMessage("Telefony połączone z kamerą będą mogły odezwać się z tego głośnika. Jeśli jest ściszony, sam się podgłośni.").setNegativeButton("Nie", null)
+            .setPositiveButton("Tak", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int n) { if (Usluga.ta != null) Usluga.ta.ustawGlosnik(true); } }).show();
     }
 
     /* ---- zgody i przenoszenie ---- */

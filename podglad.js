@@ -1,16 +1,47 @@
 /* Telefon oglądający. Łączy się sam i sam wznawia. „Na żywo” tylko wtedy, gdy naprawdę przychodzą nowe klatki. */
 const Podglad = (() => {
   const obraz = $("p-obraz");
-  let para = null, peer = null, proba = 0, od = 0, klatka = 0, ile = 0, rozmowa = null, dane = null, slad = {}, timer = null, etap = "", skan = null, slucham = false;
+  let para = null, peer = null, proba = 0, od = 0, klatka = 0, ile = 0, rozmowa = null, dane = null, slad = {}, timer = null, etap = "", skan = null, slucham = false, umie = null, mowa = null;
 
   function stan(tekst, klasa = "") { if ($("p-stan").textContent !== tekst) $("p-stan").textContent = tekst; $("p-stan").className = "stan " + klasa; }
   function rada(tekst) { $("p-rada").textContent = tekst || ""; $("p-rada").hidden = !tekst; }
-  function rozlacz() { clearTimeout(timer); const p = peer; peer = null; p?.destroy(); obraz.srcObject = null; obraz.hidden = $("pelny").hidden = $("p-dzwiek").hidden = $("p-obiektyw").hidden = true; }
+  function rozlacz() { clearTimeout(timer); koniecMowy(); umie = null; const p = peer; peer = null; p?.destroy(); obraz.srcObject = null; obraz.hidden = $("pelny").hidden = $("p-ikony").hidden = true; }
+  /* Trzy ikony pod obrazem. Szara działa dopiero, gdy ktoś pozwoli na to w telefonie-kamerze. */
+  function ikona(id, znak, opis, tak, jest) {
+    $(id).firstChild.textContent = znak; $(id).lastChild.textContent = `${opis}: ${tak ? "TAK" : "NIE"}`;
+    $(id).setAttribute("aria-pressed", tak); $(id).classList.toggle("niema", !jest);
+  }
+  const maDzwiek = () => !!obraz.srcObject?.getAudioTracks().length;
+  function ikony() {
+    ikona("p-dzwiek", obraz.muted ? "🔇" : "🔊", "Słyszę", !obraz.muted, maDzwiek());
+    ikona("p-mow", "🎤", "Mówię", !!mowa?.gra, umie?.glos === "tak"); if (mowa && !mowa.gra) $("p-mow").lastChild.textContent = "Łączę…";
+    $("p-ikony").hidden = !umie || obraz.hidden;
+  }
+  let podpowiedzDo = null;
+  function podpowiedz(tekst) { clearTimeout(podpowiedzDo); $("p-podpowiedz").textContent = tekst; $("p-podpowiedz").hidden = !tekst; if (tekst) podpowiedzDo = setTimeout(() => podpowiedz(""), 9000); }
   /* iPhone pozwala włączyć dźwięk dopiero po dotknięciu. Gdy po ponownym połączeniu odmówi, obraz gra dalej bez dźwięku. */
-  function pokazDzwiek() { $("p-dzwiek").hidden = !obraz.srcObject?.getAudioTracks().length; $("p-dzwiek").textContent = obraz.muted ? "🔇 Włącz dźwięk" : "🔊 Wycisz"; }
   function graj() {
-    obraz.muted = !(slucham && obraz.srcObject?.getAudioTracks().length); pokazDzwiek();
-    obraz.play().catch(() => { if (!obraz.muted) { obraz.muted = true; pokazDzwiek(); obraz.play().catch(() => {}); } });
+    obraz.muted = !(slucham && maDzwiek()); ikony();
+    obraz.play().catch(() => { if (!obraz.muted) { obraz.muted = true; ikony(); obraz.play().catch(() => {}); } });
+  }
+  /* Mówienie to osobne połączenie. Mikrofon działa tylko od dotknięcia do dotknięcia. */
+  function koniecMowy() {
+    const m = mowa; if (!m) return; mowa = null; clearTimeout(m.limit);
+    m.dzwiek?.getTracks().forEach((t) => t.stop()); try { m.rozmowa?.close(); } catch {} try { if (dane?.open) dane.send({ polecenie: "koniec-mowy" }); } catch {}
+    if (obraz.srcObject) graj();
+  }
+  async function mow() {
+    if (mowa) return koniecMowy();
+    if (umie?.glos !== "tak") return podpowiedz(umie?.glos ? "Na telefonie-kamerze włącz ikonę 🔊 „Mogą mówić”." : "Zaktualizuj aplikację na telefonie-kamerze, żeby móc mówić.");
+    const m = (mowa = {}), p = peer; ikony();
+    try { m.dzwiek = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }); }
+    catch { if (mowa === m) { mowa = null; ikony(); } return podpowiedz("Brak zgody na mikrofon. Pozwól na niego w ustawieniach przeglądarki."); }
+    if (mowa !== m || p !== peer) return m.dzwiek.getTracks().forEach((t) => t.stop());
+    const c = (m.rozmowa = p.call(para.id, m.dzwiek));
+    m.limit = setTimeout(() => { if (mowa === m && !m.gra) { koniecMowy(); podpowiedz("Nie udało się połączyć głosu. Spróbuj jeszcze raz."); } }, 15000);
+    c.on("iceStateChanged", (s) => { if (mowa !== m) return; if (s === "connected" || s === "completed") { m.gra = true; ikony(); } else if (s === "failed") koniecMowy(); });
+    c.on("close", () => { if (mowa === m) koniecMowy(); }); c.on("error", () => { if (mowa === m) koniecMowy(); });
+    if (obraz.srcObject) graj();
   }
   function ponow(tekst) { stan(tekst, "zle"); rozlacz(); timer = setTimeout(polacz, Math.min(2000 * ++proba, 10000)); }
 
@@ -46,7 +77,7 @@ const Podglad = (() => {
       const d = dane = p.connect(para.id, { reliable: true });
       d.on("data", async (m) => {
         if (typeof m?.wyzwanie === "string") d.send({ podpis: await Wspolne.podpis(para.klucz, `${m.wyzwanie}|${para.id}|${p.id}`) });
-        if (m?.umie === "obiektyw" && p === peer) $("p-obiektyw").hidden = false;
+        if (m?.umie === "obiektyw" && p === peer) { umie = m; ikony(); }
         if (Wspolne.przekaznikOk(m?.przekaznik) && p === peer) zapisz({ ...para, przekaznik: m.przekaznik });
       });
       d.on("error", () => {});
@@ -122,7 +153,8 @@ const Podglad = (() => {
   function pusty() { stan("Nie połączono jeszcze z kamerą"); }
 
   function start() {
-    $("p-dzwiek").onclick = () => { slucham = obraz.muted; graj(); };
+    $("p-dzwiek").onclick = () => { if (!maDzwiek()) return podpowiedz("Na telefonie-kamerze włącz ikonę 🎤 „Słyszą mnie”."); slucham = obraz.muted; graj(); };
+    $("p-mow").onclick = mow;
     $("p-obiektyw").onclick = () => { if (!dane?.open) return; dane.send({ polecenie: "obiektyw" }); $("p-obiektyw").disabled = true; setTimeout(() => ($("p-obiektyw").disabled = false), 3000); };
     $("skanuj").onclick = skanuj; $("skaner-stop").onclick = koniecSkanu;
     $("pelny").onclick = () => { if (obraz.requestFullscreen) obraz.requestFullscreen().catch(() => {}); else obraz.webkitEnterFullscreen?.(); };

@@ -2,6 +2,7 @@ package pl.kamera.domowa;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.media.AudioAttributes;
 import android.media.MediaRecorder;
 import java.nio.ByteBuffer;
 import java.util.concurrent.Executors;
@@ -56,7 +57,9 @@ class Aparat implements Nadajnik.Fabryka {
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(c).createInitializationOptions());
         final SoftwareVideoEncoderFactory programowe = new SoftwareVideoEncoderFactory();
         /* Zwykły mikrofon zamiast trybu rozmowy, który wycisza wszystko poza głosem przy telefonie. */
-        AudioDeviceModule modul = JavaAudioDeviceModule.builder(c).setAudioSource(MediaRecorder.AudioSource.MIC).setUseHardwareAcousticEchoCanceler(false).setUseHardwareNoiseSuppressor(false)
+        AudioDeviceModule modul = JavaAudioDeviceModule.builder(c).setAudioSource(MediaRecorder.AudioSource.MIC)
+            /* Głos ma iść z głośnika, a nie ze słuchawki przy uchu. */
+            .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()).setUseHardwareAcousticEchoCanceler(false).setUseHardwareNoiseSuppressor(false)
             .setAudioRecordErrorCallback(new JavaAudioDeviceModule.AudioRecordErrorCallback() {
                 @Override public void onWebRtcAudioRecordInitError(String t) { Aparat.this.s.dziennik("Mikrofon: " + t); }
                 @Override public void onWebRtcAudioRecordStartError(JavaAudioDeviceModule.AudioRecordStartErrorCode k, String t) { Aparat.this.s.dziennik("Mikrofon: " + k + " " + t); }
@@ -72,7 +75,7 @@ class Aparat implements Nadajnik.Fabryka {
         }).setVideoDecoderFactory(new SoftwareVideoDecoderFactory()).createPeerConnectionFactory();
         modul.release();
         MediaConstraints m = new MediaConstraints();
-        m.mandatory.add(new MediaConstraints.KeyValuePair("googEchoCancellation", "false"));
+        m.mandatory.add(new MediaConstraints.KeyValuePair("googEchoCancellation", "true"));
         m.mandatory.add(new MediaConstraints.KeyValuePair("googAutoGainControl", "true"));
         m.mandatory.add(new MediaConstraints.KeyValuePair("googNoiseSuppression", "true"));
         zrodloDzwieku = fabryka.createAudioSource(m);
@@ -91,6 +94,9 @@ class Aparat implements Nadajnik.Fabryka {
     /** Bez zgody na tym telefonie dźwięk w ogóle nie jest nagrywany ani wysyłany. */
     @Override public MediaStreamTrack dzwiek() { return mikrofon ? torDzwieku : null; }
     void mikrofon(boolean x) { mikrofon = x; }
+    private volatile boolean glosnik;
+    @Override public boolean wolnoMowic() { return glosnik; }
+    void glosnik(boolean x) { glosnik = x; }
 
     private void wlacz() {
         if (koniec) return;

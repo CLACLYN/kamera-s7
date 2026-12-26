@@ -11,6 +11,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.media.AudioManager;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Handler;
@@ -125,11 +126,13 @@ public class Usluga extends Service {
                 glowny.post(new Runnable() { @Override public void run() {
                     if (ta != Usluga.this) { a.zamknij(); return; }
                     aparat = a;
+                    a.glosnik(pamiec(Usluga.this).getBoolean("glosnik", false));
                     nadajnik = new Nadajnik(a, kod == null ? k : kod, zeton, new Nadajnik.Sluchacz() {
                         @Override public void stan(String t, boolean d) { if (!t.equals(siec)) { siec = t; siecDobra = d; odswiez(); } }
                         @Override public void przekaznik(int x) { przekaznik = x; odswiez(); }
                         @Override public void dziennik(String t) { zapisz(t); }
                         @Override public void zmienObiektyw() { glowny.post(new Runnable() { @Override public void run() { if (ta == Usluga.this) Usluga.this.zmienObiektyw(); } }); }
+                        @Override public void mowi(final boolean x) { glowny.post(new Runnable() { @Override public void run() { if (x && !ktosMowi) poglosnij(); if (x != ktosMowi) { ktosMowi = x; odswiez(); } } }); }
                     });
                     odswiez();
                 } });
@@ -148,6 +151,23 @@ public class Usluga extends Service {
         if (aparat != null) aparat.mikrofon(x && zgodaMikrofon(this));
         if (nadajnik != null) nadajnik.odnowPolaczenia();
         odswiez();
+    }
+    boolean ktosMowi;
+    void ustawGlosnik(boolean x) {
+        pamiec(this).edit().putBoolean("glosnik", x).apply();
+        zapisz("Mówienie przez ten telefon " + (x ? "włączone" : "wyłączone"));
+        if (aparat != null) aparat.glosnik(x);
+        if (nadajnik != null) nadajnik.odnowPolaczenia();
+        odswiez();
+    }
+    static boolean maGlosnik(Context c) { return pamiec(c).getBoolean("glosnik", false); }
+    /** Nikogo nie ma przy telefonie, żeby podgłosić, więc zbyt cichy głośnik podnosimy do 70%. */
+    private void poglosnij() {
+        try {
+            AudioManager a = (AudioManager) getSystemService(AUDIO_SERVICE);
+            int cel = Math.round(a.getStreamMaxVolume(AudioManager.STREAM_MUSIC) * 0.7f);
+            if (a.getStreamVolume(AudioManager.STREAM_MUSIC) < cel) a.setStreamVolume(AudioManager.STREAM_MUSIC, cel, 0);
+        } catch (RuntimeException e) { zapisz("Głośność: " + e.getClass().getSimpleName()); }
     }
     static boolean zgodaMikrofon(Context c) { return c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED; }
     static boolean maMikrofon(Context c) { return pamiec(c).getBoolean("mikrofon", false) && zgodaMikrofon(c); }
