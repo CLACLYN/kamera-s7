@@ -4,7 +4,7 @@
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-title" content="Kamera" id="nazwa-ikony"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <title>Kamera</title><link rel="apple-touch-icon" href="ikony/ikona-180.png" id="ikona">
-<link rel="stylesheet" href="styl.css?v=11"></head><body><main>
+<link rel="stylesheet" href="styl.css?v=16"></head><body><main>
 
 <section id="ekran-start" hidden>
   <h1>Co ma robić ten telefon?</h1>
@@ -38,7 +38,13 @@
     </details>
     <button class="lekki" id="obroc">Zmień obiektyw przód / tył</button>
     <button class="lekki" id="nowy">Odłącz wszystkie telefony</button>
-    <p>Zostaw aplikację otwartą, ekran włączony i telefon pod ładowarką.</p>
+    <p id="k-rada">Zostaw aplikację otwartą, ekran włączony i telefon pod ładowarką.</p>
+  </div>
+  <div class="karta" id="k-android" hidden>
+    <strong>Kamera przy zgaszonym ekranie</strong>
+    <p>Przeglądarka przestaje nadawać, gdy zgaśnie ekran. Aplikacja nadaje cały czas i startuje sama po włączeniu telefonu.</p>
+    <a class="przycisk" href="kamera-domowa.apk" download>1. Pobierz aplikację</a>
+    <button class="lekki" id="przenies">2. Przenieś kamerę do aplikacji</button>
   </div>
   <button class="link zmien">Zmień rolę telefonu</button>
 </section>
@@ -49,6 +55,8 @@
   <div class="karta" id="p-szczegoly" hidden></div>
   <p id="p-rada" hidden></p>
   <video id="p-obraz" muted playsinline autoplay hidden></video>
+  <button class="lekki" id="p-dzwiek" hidden>🔇 Włącz dźwięk</button>
+  <button class="lekki" id="p-obiektyw" hidden>🔄 Przód / tył</button>
   <button class="lekki" id="pelny" hidden>Na cały ekran</button>
   <button id="skanuj">Zeskanuj kod z kamery</button>
   <button class="link zmien">Zmień rolę telefonu</button>
@@ -63,4 +71,4 @@
 
 </main>
 <script src="lib/peerjs.min.js"></script><script src="lib/qrcode.js"></script><script src="lib/jsqr.js"></script>
-<script src="wspolne.js?v=11"></script><script src="kamera.js?v=11"></script><script src="podglad.js?v=11"></script><script src="start.js?v=11"></script></body></html>
+<script src="wspolne.js?v=16"></script><script src="kamera.js?v=16"></script><script src="podglad.js?v=16"></script><script src="start.js?v=16"></script></body></html>

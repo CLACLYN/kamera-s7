@@ -21,6 +21,7 @@ const App = {};
       Pamiec.zapisz("podglad-para", { id: z.id, klucz: z.klucz, przekaznik: z.przekaznik || (ta ? s.przekaznik : null) });
     }
   }
+  if (W_APLIKACJI) { rola = "kamera"; document.querySelectorAll(".zmien").forEach((b) => (b.hidden = true)); }
   function uruchom(r) {
     rola = r; Pamiec.zapisz("rola", r);
     $("ekran-start").hidden = true; $("ekran-" + r).hidden = false;

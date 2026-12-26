@@ -4,6 +4,8 @@ const Pamiec = {
   daj(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   zapisz(k, w) { try { w == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(w)); } catch {} },
 };
+/* Czy strona działa w aplikacji na Androida, która nadaje także przy zgaszonym ekranie. */
+const W_APLIKACJI = /KameraDomowa\//.test(navigator.userAgent);
 const Wspolne = (() => {
   const losowy = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, "0")).join("");
 

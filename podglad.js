@@ -1,11 +1,17 @@
 /* Telefon oglądający. Łączy się sam i sam wznawia. „Na żywo” tylko wtedy, gdy naprawdę przychodzą nowe klatki. */
 const Podglad = (() => {
   const obraz = $("p-obraz");
-  let para = null, peer = null, proba = 0, od = 0, klatka = 0, ile = 0, rozmowa = null, dane = null, slad = {}, timer = null, etap = "", skan = null;
+  let para = null, peer = null, proba = 0, od = 0, klatka = 0, ile = 0, rozmowa = null, dane = null, slad = {}, timer = null, etap = "", skan = null, slucham = false;
 
   function stan(tekst, klasa = "") { if ($("p-stan").textContent !== tekst) $("p-stan").textContent = tekst; $("p-stan").className = "stan " + klasa; }
   function rada(tekst) { $("p-rada").textContent = tekst || ""; $("p-rada").hidden = !tekst; }
-  function rozlacz() { clearTimeout(timer); const p = peer; peer = null; p?.destroy(); obraz.srcObject = null; obraz.hidden = $("pelny").hidden = true; }
+  function rozlacz() { clearTimeout(timer); const p = peer; peer = null; p?.destroy(); obraz.srcObject = null; obraz.hidden = $("pelny").hidden = $("p-dzwiek").hidden = $("p-obiektyw").hidden = true; }
+  /* iPhone pozwala włączyć dźwięk dopiero po dotknięciu. Gdy po ponownym połączeniu odmówi, obraz gra dalej bez dźwięku. */
+  function pokazDzwiek() { $("p-dzwiek").hidden = !obraz.srcObject?.getAudioTracks().length; $("p-dzwiek").textContent = obraz.muted ? "🔇 Włącz dźwięk" : "🔊 Wycisz"; }
+  function graj() {
+    obraz.muted = !(slucham && obraz.srcObject?.getAudioTracks().length); pokazDzwiek();
+    obraz.play().catch(() => { if (!obraz.muted) { obraz.muted = true; pokazDzwiek(); obraz.play().catch(() => {}); } });
+  }
   function ponow(tekst) { stan(tekst, "zle"); rozlacz(); timer = setTimeout(polacz, Math.min(2000 * ++proba, 10000)); }
 
   /* Co widać w ostatniej próbie: czy kamera odpowiedziała i która strona ma dostęp do przekaźnika. */
@@ -40,6 +46,7 @@ const Podglad = (() => {
       const d = dane = p.connect(para.id, { reliable: true });
       d.on("data", async (m) => {
         if (typeof m?.wyzwanie === "string") d.send({ podpis: await Wspolne.podpis(para.klucz, `${m.wyzwanie}|${para.id}|${p.id}`) });
+        if (m?.umie === "obiektyw" && p === peer) $("p-obiektyw").hidden = false;
         if (Wspolne.przekaznikOk(m?.przekaznik) && p === peer) zapisz({ ...para, przekaznik: m.przekaznik });
       });
       d.on("error", () => {});
@@ -48,12 +55,12 @@ const Podglad = (() => {
     p.on("call", (c) => {
       if (c.peer !== para.id) return c.close();
       etap = "obraz"; rozmowa = c; c.answer();
-      c.on("stream", (s) => { if (p !== peer) return; obraz.srcObject = s; obraz.hidden = false; obraz.play().catch(() => {}); });
+      c.on("stream", (s) => { if (p !== peer) return; obraz.srcObject = s; obraz.hidden = false; graj(); });
       c.on("close", () => { if (p === peer) ponow("Kamera się rozłączyła. Łączę ponownie…"); });
     });
     p.on("error", (e) => {
       if (p !== peer) return;
-      if (e.type === "peer-unavailable") { szczegoly([[true, "Internet w tym telefonie"], [false, "Kamera nadaje"]]); rada("Na telefonie-kamerze otwórz aplikację „Nadaję” i zostaw włączony ekran."); ponow("Kamera nie nadaje. Próbuję dalej…"); }
+      if (e.type === "peer-unavailable") { szczegoly([[true, "Internet w tym telefonie"], [false, "Kamera nadaje"]]); rada("Sprawdź, czy telefon-kamera jest włączony, ma internet i działa na nim aplikacja „Nadaję”."); ponow("Kamera nie nadaje. Próbuję dalej…"); }
       else ponow("Brak połączenia. Próbuję dalej…");
     });
   }
@@ -115,6 +122,8 @@ const Podglad = (() => {
   function pusty() { stan("Nie połączono jeszcze z kamerą"); }
 
   function start() {
+    $("p-dzwiek").onclick = () => { slucham = obraz.muted; graj(); };
+    $("p-obiektyw").onclick = () => { if (!dane?.open) return; dane.send({ polecenie: "obiektyw" }); $("p-obiektyw").disabled = true; setTimeout(() => ($("p-obiektyw").disabled = false), 3000); };
     $("skanuj").onclick = skanuj; $("skaner-stop").onclick = koniecSkanu;
     $("pelny").onclick = () => { if (obraz.requestFullscreen) obraz.requestFullscreen().catch(() => {}); else obraz.webkitEnterFullscreen?.(); };
     document.addEventListener("visibilitychange", () => { if (para && !skan && document.visibilityState === "visible") { proba = 0; rozlacz(); polacz(); } });

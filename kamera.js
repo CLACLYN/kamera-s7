@@ -31,7 +31,9 @@ const Kamera = (() => {
     turnOk = w; pokazPrzekaznik(); if (!w) $("zewn").open = true;
   }
 
-  async function aparat() {
+  let wToku = null;
+  const aparat = () => (wToku ||= otworzAparat().finally(() => (wToku = null)));
+  async function otworzAparat() {
     const nowy = await navigator.mediaDevices.getUserMedia({
       audio: false,
       video: { facingMode: przod ? "user" : "environment", width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15, max: 24 } },
@@ -98,11 +100,26 @@ const Kamera = (() => {
     try { await aparat(); }
     catch (e) {
       $("wlacz").disabled = false;
+      if (W_APLIKACJI) setTimeout(wlacz, 10000);
       return stan(e.name === "NotAllowedError" ? "Brak zgody na aparat. Dotknij przycisku i wybierz Pozwól." : "Aparat się nie włączył. Zamknij inne aplikacje używające aparatu.", "zle");
     }
     wlaczona = true; $("wlacz").hidden = true; $("k-obraz").hidden = $("k-reszta").hidden = false;
     Pamiec.zapisz("kamera-startuj", true);
     pokazKod(); polacz(); pokazStan(); Wspolne.nieGas(); sprawdzTurn();
+  }
+
+  function wylacz() {
+    wlaczona = false; clearTimeout(timer); odlaczWszystkich();
+    const p = peer; peer = null; p?.destroy();
+    strumien?.getTracks().forEach((t) => t.stop()); strumien = null; $("k-obraz").srcObject = null;
+    Pamiec.zapisz("kamera-startuj", null);
+    $("wlacz").disabled = false; $("wlacz").hidden = false; $("k-obraz").hidden = $("k-reszta").hidden = true;
+  }
+  /* Ta sama para i przekaźnik trafiają do aplikacji, więc telefon oglądający nie musi nic skanować. */
+  function przenies() {
+    const h = Wspolne.adres("k", para, przekaznik);
+    wylacz(); stan("Kamera przeniesiona do aplikacji. Tę stronę możesz zamknąć.");
+    location.href = "kameras7://przenies?" + h.slice(1);
   }
 
   async function zapiszPrzekaznik(e) {
@@ -119,6 +136,9 @@ const Kamera = (() => {
   function start() {
     const p = Pamiec.daj("kamera-przekaznik"); przekaznik = Wspolne.przekaznikOk(p) ? p : null;
     const z = Pamiec.daj("kamera-para"); z?.id && z?.klucz ? ustawPare(z) : nowaPara();
+    $("k-android").hidden = W_APLIKACJI || !/Android/.test(navigator.userAgent);
+    $("przenies").onclick = przenies;
+    if (W_APLIKACJI) $("k-rada").textContent = "Możesz zgasić ekran, kamera dalej nadaje. Po ponownym włączeniu telefonu uruchomi się sama. Zostaw telefon pod ładowarką.";
     $("wlacz").onclick = wlacz; $("zewn-form").onsubmit = zapiszPrzekaznik;
     $("obroc").onclick = async () => {
       przod = !przod;
@@ -126,6 +146,7 @@ const Kamera = (() => {
       pokazStan();
     };
     $("wyslij").onclick = async () => {
+      if (window.Aplikacja) return window.Aplikacja.udostepnij(link());
       try { if (navigator.share) await navigator.share({ title: "Podgląd kamery", url: link() }); else { await navigator.clipboard.writeText(link()); $("wyslij").textContent = "Link skopiowany"; } } catch {}
     };
     $("nowy").onclick = () => { if (confirm("Wszystkie telefony stracą podgląd i będą musiały zeskanować nowy kod. Odłączyć?")) { odlaczWszystkich(); nowaPara(); odNowa(); } };
@@ -137,9 +158,12 @@ const Kamera = (() => {
       if (ukrytaOd && Date.now() - ukrytaOd > 3000) { odlaczWszystkich(); peer?.destroy(); polacz(); pokazStan(); }
       ukrytaOd = 0;
     });
-    setInterval(() => { pokazStan(); if (wlaczona) Wspolne.nieGas(); }, 5000);
+    /* Inna aplikacja mogła zabrać aparat, dlatego próbujemy go odzyskać do skutku. */
+    setInterval(() => { pokazStan(); wznowAparat(); if (wlaczona) Wspolne.nieGas(); }, 5000);
     setInterval(sprawdzTurn, 300000);
-    if (Pamiec.daj("kamera-startuj")) wlacz();
+    if (W_APLIKACJI || Pamiec.daj("kamera-startuj")) wlacz();
   }
-  return { start, link, get peer() { return peer; } };
+  /* Aplikacja pyta o to co pół minuty i w razie kłopotów uruchamia kamerę od nowa. */
+  function zyje() { const t = strumien?.getVideoTracks()[0]; return wlaczona && t?.readyState === "live" && !t.muted; }
+  return { start, link, zyje, get peer() { return peer; } };
 })();
