@@ -58,7 +58,7 @@ public class Usluga extends Service {
     static SharedPreferences pamiec(Context c) { return c.getSharedPreferences("kamera", MODE_PRIVATE); }
     static boolean maNadawac(Context c) { return pamiec(c).getBoolean("nadawaj", false); }
     static void ustawNadawanie(Context c, boolean w) { pamiec(c).edit().putBoolean("nadawaj", w).apply(); }
-    static boolean maZgode(Context c) { return c.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED; }
+    static boolean maZgode(Context c) { return Build.VERSION.SDK_INT < 23 || c.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED; }
 
     static void uruchom(Context c) {
         Intent i = new Intent(c, Usluga.class);
@@ -169,7 +169,7 @@ public class Usluga extends Service {
             if (a.getStreamVolume(AudioManager.STREAM_MUSIC) < cel) a.setStreamVolume(AudioManager.STREAM_MUSIC, cel, 0);
         } catch (RuntimeException e) { zapisz("Głośność: " + e.getClass().getSimpleName()); }
     }
-    static boolean zgodaMikrofon(Context c) { return c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED; }
+    static boolean zgodaMikrofon(Context c) { return Build.VERSION.SDK_INT < 23 || c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED; }
     static boolean maMikrofon(Context c) { return pamiec(c).getBoolean("mikrofon", false) && zgodaMikrofon(c); }
 
     /** Raz na 6 godzin pyta stronę kamery, czy jest nowsza aplikacja. Instalację zawsze potwierdza człowiek. */
@@ -262,7 +262,7 @@ public class Usluga extends Service {
         return b.setSmallIcon(android.R.drawable.presence_video_online)
             .setContentTitle("Kamera nadaje").setContentText("Działa także przy zgaszonym ekranie")
             .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, Ekran.class), fl))
-            .addAction(new Notification.Action.Builder(null, "Wyłącz kamerę", PendingIntent.getService(this, 1, new Intent(this, Usluga.class).setAction(STOP), fl)).build())
+            .addAction(new Notification.Action.Builder(0, "Wyłącz kamerę", PendingIntent.getService(this, 1, new Intent(this, Usluga.class).setAction(STOP), fl)).build())
             .setOngoing(true).build();
     }
 }

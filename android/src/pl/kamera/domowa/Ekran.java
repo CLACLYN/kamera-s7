@@ -130,7 +130,7 @@ public class Ekran extends Activity implements Usluga.Widok {
         } }));
         zgoda.setVisibility(View.GONE);
         nowsza = dodaj(lista, przycisk("Zainstaluj nową wersję aplikacji", true, new View.OnClickListener() { @Override public void onClick(View v) {
-            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Kod.STRONA + "kamera-domowa.apk"))); } catch (RuntimeException e) { /* brak przeglądarki */ }
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Kod.STRONA + "kamera.apk"))); } catch (RuntimeException e) { /* brak przeglądarki */ }
         } }));
         nowsza.setVisibility(View.GONE);
         LinearLayout x = new LinearLayout(this);
@@ -255,7 +255,7 @@ public class Ekran extends Activity implements Usluga.Widok {
     }
 
     /* ---- zgody i przenoszenie ---- */
-    private void zapytaj() { if (!pytamy) { pytamy = true; requestPermissions(new String[] { Manifest.permission.CAMERA }, 1); } }
+    private void zapytaj() { if (!pytamy && Build.VERSION.SDK_INT >= 23) { pytamy = true; requestPermissions(new String[] { Manifest.permission.CAMERA }, 1); } }
     @Override public void onRequestPermissionsResult(int kod, String[] p, int[] w) {
         if (kod == 2) {
             if (Usluga.zgodaMikrofon(this)) { if (Usluga.ta != null) Usluga.ta.ustawMikrofon(true); }
@@ -266,6 +266,7 @@ public class Ekran extends Activity implements Usluga.Widok {
 
     /** Bez tych zgód telefon może uśpić kamerę albo nie włączyć jej po restarcie. Pytamy raz o każdą. */
     private void ustawieniaTelefonu() {
+        if (Build.VERSION.SDK_INT < 23) return;
         SharedPreferences s = Usluga.pamiec(this);
         Uri ja = Uri.parse("package:" + getPackageName());
         try {
