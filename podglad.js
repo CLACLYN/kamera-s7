@@ -19,7 +19,7 @@ const Podglad = (() => {
     $("p-mow").hidden = umie?.glos === "brak";
     $("p-ikony").hidden = obraz.hidden;
   }
-  const STARA = `Telefon-kamera ma starą aplikację. Otwórz na nim w przeglądarce ${(location.host + location.pathname).replace(/index\.html$/, "")}a i zainstaluj nową. Potem te przyciski zadziałają.`;
+  const STARA = `Telefon-kamera ma starą aplikację. Otwórz na nim w przeglądarce ${(location.host + location.pathname).replace(/index\.html$/, "")}a i zrób to, co tam napisane. Potem te przyciski zadziałają.`;
   let podpowiedzDo = null;
   function podpowiedz(tekst) { clearTimeout(podpowiedzDo); $("p-podpowiedz").textContent = tekst; $("p-podpowiedz").hidden = !tekst; if (tekst) podpowiedzDo = setTimeout(() => podpowiedz(""), 9000); }
   /* iPhone pozwala włączyć dźwięk dopiero po dotknięciu. Gdy po ponownym połączeniu odmówi, obraz gra dalej bez dźwięku. */
@@ -141,7 +141,8 @@ const Podglad = (() => {
         const w = jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: "dontInvert" });
         if (w?.data) {
           const z = Wspolne.odczytaj(w.data);
-          if (z?.rola === "podglad") { zapisz(z); koniecSkanu(); return; }
+          /* Kod po ponownej instalacji kamery nie ma przekaźnika. Wystarczy, że zna go ten telefon, więc go nie gubimy. */
+          if (z?.rola === "podglad") { zapisz({ ...z, przekaznik: z.przekaznik || para?.przekaznik }); koniecSkanu(); return; }
           info.textContent = "To nie jest kod z tej aplikacji. Zeskanuj kod z ekranu „Nadaję”.";
         }
       }

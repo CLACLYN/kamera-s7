@@ -1,6 +1,6 @@
 /* Wspólne dla obu ról: klucz parowania, przekaźnik, blokada wygaszania. */
 const $ = (id) => document.getElementById(id);
-const WERSJA = 19;
+const WERSJA = 20;
 const Pamiec = {
   daj(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   zapisz(k, w) { try { w == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(w)); } catch {} },
