@@ -32,6 +32,16 @@ const App = {};
   $("wybierz-kamera").onclick = () => uruchom("kamera");
   $("wybierz-podglad").onclick = () => uruchom("podglad");
   document.querySelectorAll(".zmien").forEach((b) => (b.onclick = App.zmienRole));
+  /* Ikona na iPhonie potrafi długo trzymać starą stronę. Gdy na serwerze jest nowsza, strona sama się odświeża. */
+  async function nowsza() {
+    try {
+      const { web } = await (await fetch("strona.json?t=" + Date.now(), { cache: "no-store" })).json();
+      if (!(web > WERSJA) || sessionStorage.getItem("odswiezone") === String(web)) return;
+      sessionStorage.setItem("odswiezone", web); await fetch(location.pathname, { cache: "reload" }); location.reload();
+    } catch {}
+  }
+  document.querySelectorAll(".wersja").forEach((e) => (e.textContent = "Wersja strony " + WERSJA));
+  nowsza(); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") nowsza(); });
   addEventListener("hashchange", () => location.reload());
   if (rola === "kamera" || rola === "podglad") uruchom(rola); else $("ekran-start").hidden = false;
 })();

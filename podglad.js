@@ -13,11 +13,13 @@ const Podglad = (() => {
   }
   const maDzwiek = () => !!obraz.srcObject?.getAudioTracks().length;
   function ikony() {
+    $("p-obiektyw").classList.toggle("niema", !umie);
     ikona("p-dzwiek", obraz.muted ? "🔇" : "🔊", "Słyszę", !obraz.muted, maDzwiek());
     ikona("p-mow", "🎤", "Mówię", !!mowa?.gra, umie?.glos === "tak"); if (mowa && !mowa.gra) $("p-mow").lastChild.textContent = "Łączę…";
     $("p-mow").hidden = umie?.glos === "brak";
-    $("p-ikony").hidden = !umie || obraz.hidden;
+    $("p-ikony").hidden = obraz.hidden;
   }
+  const STARA = `Telefon-kamera ma starą aplikację. Otwórz na nim w przeglądarce ${(location.host + location.pathname).replace(/index\.html$/, "")}a i zainstaluj nową. Potem te przyciski zadziałają.`;
   let podpowiedzDo = null;
   function podpowiedz(tekst) { clearTimeout(podpowiedzDo); $("p-podpowiedz").textContent = tekst; $("p-podpowiedz").hidden = !tekst; if (tekst) podpowiedzDo = setTimeout(() => podpowiedz(""), 9000); }
   /* iPhone pozwala włączyć dźwięk dopiero po dotknięciu. Gdy po ponownym połączeniu odmówi, obraz gra dalej bez dźwięku. */
@@ -33,7 +35,7 @@ const Podglad = (() => {
   }
   async function mow() {
     if (mowa) return koniecMowy();
-    if (umie?.glos !== "tak") return podpowiedz(umie?.glos ? "Na telefonie-kamerze włącz ikonę 🔊 „Mogą mówić”." : "Zaktualizuj aplikację na telefonie-kamerze, żeby móc mówić.");
+    if (umie?.glos !== "tak") return podpowiedz(umie?.glos ? "Na telefonie-kamerze włącz ikonę 🔊 „Mogą mówić”." : STARA);
     const m = (mowa = {}), p = peer; ikony();
     try { m.dzwiek = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }); }
     catch { if (mowa === m) { mowa = null; ikony(); } return podpowiedz("Brak zgody na mikrofon. Pozwól na niego w ustawieniach przeglądarki."); }
@@ -106,7 +108,7 @@ const Podglad = (() => {
     Wspolne.nieGas(); const p = peer, n = rozmowa ? await klatki() : 0, t = Date.now();
     if (p !== peer) return;
     if (obraz.srcObject && obraz.videoWidth && !obraz.paused && n > ile) {
-      ile = n; klatka = t; proba = 0; rada(umie || t - od < 8000 ? "" : "Aplikacja na telefonie-kamerze jest stara. Zaktualizuj ją, żeby słyszeć, mówić i zmieniać obiektyw."); szczegoly(); przycisk(false); $("pelny").hidden = false; return stan("Na żywo", "ok");
+      ile = n; klatka = t; proba = 0; rada(umie || t - od < 8000 ? "" : STARA); szczegoly(); przycisk(false); $("pelny").hidden = false; return stan("Na żywo", "ok");
     }
     if (klatka && t - klatka > 12000) return ponow("Obraz się zatrzymał. Łączę ponownie…");
     if (klatka && t - klatka > 3000) return stan("Obraz się zatrzymał…", "zle");
@@ -154,9 +156,9 @@ const Podglad = (() => {
   function pusty() { stan("Nie połączono jeszcze z kamerą"); }
 
   function start() {
-    $("p-dzwiek").onclick = () => { if (!maDzwiek()) return podpowiedz("Na telefonie-kamerze włącz ikonę 🎤 „Słyszą mnie”."); slucham = obraz.muted; graj(); };
+    $("p-dzwiek").onclick = () => { if (!maDzwiek()) return podpowiedz(!umie ? STARA : "Na telefonie-kamerze włącz ikonę 🎤 „Słyszą mnie”."); slucham = obraz.muted; graj(); };
     $("p-mow").onclick = mow;
-    $("p-obiektyw").onclick = () => { if (!dane?.open) return; dane.send({ polecenie: "obiektyw" }); $("p-obiektyw").disabled = true; setTimeout(() => ($("p-obiektyw").disabled = false), 3000); };
+    $("p-obiektyw").onclick = () => { if (!umie) return podpowiedz(STARA); if (!dane?.open) return; dane.send({ polecenie: "obiektyw" }); $("p-obiektyw").disabled = true; setTimeout(() => ($("p-obiektyw").disabled = false), 3000); };
     $("skanuj").onclick = skanuj; $("skaner-stop").onclick = koniecSkanu;
     $("pelny").onclick = () => { if (obraz.requestFullscreen) obraz.requestFullscreen().catch(() => {}); else obraz.webkitEnterFullscreen?.(); };
     document.addEventListener("visibilitychange", () => { if (para && !skan && document.visibilityState === "visible") { proba = 0; rozlacz(); polacz(); } });

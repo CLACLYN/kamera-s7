@@ -25,3 +25,5 @@ section{display:flex;flex-direction:column;gap:16px}#k-reszta{display:flex;flex-
 .ikony{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px}
 .ikony button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:92px;padding:8px 4px;background:var(--karta);color:var(--tekst);border:1px solid var(--obw);font-size:16px}
 .ikony b{font-size:32px;line-height:1.1}.ikony [aria-pressed=true]{background:#1a7f37;color:#fff;border-color:#1a7f37}.ikony .niema{opacity:.5}.ikony :disabled{opacity:.5}
+
+.wersja{text-align:center;font-size:15px}html{touch-action:manipulation}button{touch-action:manipulation}
