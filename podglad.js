@@ -15,6 +15,7 @@ const Podglad = (() => {
   function ikony() {
     ikona("p-dzwiek", obraz.muted ? "🔇" : "🔊", "Słyszę", !obraz.muted, maDzwiek());
     ikona("p-mow", "🎤", "Mówię", !!mowa?.gra, umie?.glos === "tak"); if (mowa && !mowa.gra) $("p-mow").lastChild.textContent = "Łączę…";
+    $("p-mow").hidden = umie?.glos === "brak";
     $("p-ikony").hidden = !umie || obraz.hidden;
   }
   let podpowiedzDo = null;
@@ -105,7 +106,7 @@ const Podglad = (() => {
     Wspolne.nieGas(); const p = peer, n = rozmowa ? await klatki() : 0, t = Date.now();
     if (p !== peer) return;
     if (obraz.srcObject && obraz.videoWidth && !obraz.paused && n > ile) {
-      ile = n; klatka = t; proba = 0; rada(""); szczegoly(); przycisk(false); $("pelny").hidden = false; return stan("Na żywo", "ok");
+      ile = n; klatka = t; proba = 0; rada(umie || t - od < 8000 ? "" : "Aplikacja na telefonie-kamerze jest stara. Zaktualizuj ją, żeby słyszeć, mówić i zmieniać obiektyw."); szczegoly(); przycisk(false); $("pelny").hidden = false; return stan("Na żywo", "ok");
     }
     if (klatka && t - klatka > 12000) return ponow("Obraz się zatrzymał. Łączę ponownie…");
     if (klatka && t - klatka > 3000) return stan("Obraz się zatrzymał…", "zle");

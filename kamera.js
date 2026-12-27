@@ -1,7 +1,7 @@
-/* Telefon-kamera. Obraz idzie tylko do telefonów, które mają klucz z kodu QR. Bez dźwięku i bez nagrywania. */
+/* Telefon-kamera. Obraz idzie tylko do telefonów, które mają klucz z kodu QR. Dźwięk tylko po włączeniu mikrofonu tutaj. Bez nagrywania. */
 const Kamera = (() => {
   const MAKS = 4, widzowie = new Map();
-  let para, strumien = null, peer = null, wlaczona = false, przod = false, timer = null, zajeta = false, ukrytaOd = 0, przekaznik = null, turnOk = null;
+  let para, strumien = null, peer = null, wlaczona = false, przod = false, timer = null, zajeta = false, ukrytaOd = 0, przekaznik = null, turnOk = null, mikrofon = false, ostatniaZmiana = 0;
 
   function ustawPare(p) { para = p; Pamiec.zapisz("kamera-para", p); App.ustawAdres(Wspolne.adres("k", p, przekaznik)); }
   function nowaPara() {
@@ -34,21 +34,42 @@ const Kamera = (() => {
   let wToku = null;
   const aparat = () => (wToku ||= otworzAparat().finally(() => (wToku = null)));
   async function otworzAparat() {
-    const nowy = await navigator.mediaDevices.getUserMedia({
-      audio: false,
+    const wez = (audio) => navigator.mediaDevices.getUserMedia({
+      audio: audio && { echoCancellation: false, noiseSuppression: true, autoGainControl: true },
       video: { facingMode: przod ? "user" : "environment", width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15, max: 24 } },
     });
+    /* Gdy mikrofon jest zajęty albo bez zgody, kamera działa dalej bez dźwięku. */
+    const nowy = mikrofon ? await wez(true).catch(() => wez(false)) : await wez(false);
     const stary = strumien; strumien = nowy;
     const tor = nowy.getVideoTracks()[0];
     tor.addEventListener("ended", () => { pokazStan(); if (wlaczona) setTimeout(wznowAparat, 1500); });
     $("k-obraz").srcObject = nowy; $("k-obraz").play().catch(() => {});
-    for (const w of widzowie.values()) w.pc?.getSenders().forEach((s) => s.track?.kind === "video" && s.replaceTrack(tor));
+    for (const w of widzowie.values()) w.pc?.getSenders().forEach((s) => {
+      const t = s.track && nowy.getTracks().find((n) => n.kind === s.track.kind); if (t) s.replaceTrack(t).catch(() => {});
+    });
     stary?.getTracks().forEach((t) => t.stop());
+  }
+  const maMikrofon = () => strumien?.getAudioTracks()[0]?.readyState === "live";
+  function pokazMikrofon() {
+    const tak = maMikrofon(); $("k-mikrofon").setAttribute("aria-pressed", tak); $("k-mikrofon").lastChild.textContent = "Słyszą mnie: " + (tak ? "TAK" : "NIE");
+  }
+  /* Telefony oglądające łączą się potem same od nowa, już z dźwiękiem albo bez. */
+  async function przelaczMikrofon() {
+    const b = $("k-mikrofon"), chce = !maMikrofon(); b.disabled = true; mikrofon = chce; $("k-mik-info").hidden = true;
+    try { strumien?.getTracks().forEach((t) => t.stop()); await aparat(); } catch {}
+    if (chce && !maMikrofon()) { mikrofon = false; $("k-mik-info").hidden = false; }
+    Pamiec.zapisz("kamera-mikrofon", mikrofon || null);
+    odlaczWszystkich(); b.disabled = false; pokazMikrofon(); pokazStan();
+  }
+  async function obroc() {
+    przod = !przod;
+    try { strumien?.getTracks().forEach((t) => t.stop()); await aparat(); } catch { przod = !przod; await aparat().catch(() => {}); }
+    pokazMikrofon(); pokazStan();
   }
   async function wznowAparat() {
     if (!wlaczona || document.visibilityState !== "visible" || strumien?.getVideoTracks()[0]?.readyState === "live") return;
     try { await aparat(); } catch {}
-    pokazStan();
+    pokazMikrofon(); pokazStan();
   }
 
   function odlacz(id) {
@@ -65,12 +86,15 @@ const Kamera = (() => {
     w.limit = setTimeout(() => odlacz(dane.peer), 30000);
     dane.on("open", () => dane.send({ wyzwanie }));
     dane.on("data", async (d) => {
-      if (w.rozmowa || typeof d?.podpis !== "string") return;
+      /* Polecenia przyjmujemy tylko od telefonu, który udowodnił, że ma klucz. */
+      if (w.rozmowa) { if (d?.polecenie === "obiektyw" && Date.now() - ostatniaZmiana > 2000) { ostatniaZmiana = Date.now(); obroc(); } return; }
+      if (typeof d?.podpis !== "string") return;
       const dobry = await Wspolne.podpis(para.klucz, `${wyzwanie}|${para.id}|${dane.peer}`);
       if (d.podpis !== dobry) return odlacz(dane.peer);
       if (w.rozmowa || !widzowie.has(dane.peer)) return;
       clearTimeout(w.limit);
       if (przekaznik) dane.send({ przekaznik });
+      dane.send({ umie: "obiektyw", dzwiek: maMikrofon() ? "tak" : "nie", glos: "brak" });
       w.rozmowa = peer.call(dane.peer, strumien);
       w.pc = w.rozmowa.peerConnection;
       w.pc.addEventListener("connectionstatechange", () => { pokazStan(); if (["failed", "closed"].includes(w.pc.connectionState)) odlacz(dane.peer); });
@@ -105,7 +129,7 @@ const Kamera = (() => {
     }
     wlaczona = true; $("wlacz").hidden = true; $("k-obraz").hidden = $("k-reszta").hidden = false;
     Pamiec.zapisz("kamera-startuj", true);
-    pokazKod(); polacz(); pokazStan(); Wspolne.nieGas(); sprawdzTurn();
+    pokazKod(); polacz(); pokazMikrofon(); pokazStan(); Wspolne.nieGas(); sprawdzTurn();
   }
 
   function wylacz() {
@@ -135,16 +159,13 @@ const Kamera = (() => {
 
   function start() {
     const p = Pamiec.daj("kamera-przekaznik"); przekaznik = Wspolne.przekaznikOk(p) ? p : null;
+    mikrofon = Pamiec.daj("kamera-mikrofon") === true;
     const z = Pamiec.daj("kamera-para"); z?.id && z?.klucz ? ustawPare(z) : nowaPara();
     $("k-android").hidden = W_APLIKACJI || !/Android/.test(navigator.userAgent);
     $("przenies").onclick = przenies;
     if (W_APLIKACJI) $("k-rada").textContent = "Możesz zgasić ekran, kamera dalej nadaje. Po ponownym włączeniu telefonu uruchomi się sama. Zostaw telefon pod ładowarką.";
     $("wlacz").onclick = wlacz; $("zewn-form").onsubmit = zapiszPrzekaznik;
-    $("obroc").onclick = async () => {
-      przod = !przod;
-      try { strumien?.getTracks().forEach((t) => t.stop()); await aparat(); } catch { przod = !przod; await aparat().catch(() => {}); }
-      pokazStan();
-    };
+    $("obroc").onclick = obroc; $("k-mikrofon").onclick = przelaczMikrofon;
     $("wyslij").onclick = async () => {
       if (window.Aplikacja) return window.Aplikacja.udostepnij(link());
       try { if (navigator.share) await navigator.share({ title: "Podgląd kamery", url: link() }); else { await navigator.clipboard.writeText(link()); $("wyslij").textContent = "Link skopiowany"; } } catch {}
